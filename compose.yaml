@@ -27,6 +27,15 @@ services:
       marker:
         condition: service_healthy
 
+  harness:
+    <<: *service
+    build: services/harness
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}          # the only service that gets the key
+      OLLAMA_URL: http://host.docker.internal:11434
+    volumes:
+      - ../knowledge_base/knowledge:/knowledge:ro
+
   web:
     build: web
     restart: unless-stopped
@@ -34,6 +43,8 @@ services:
       - "127.0.0.1:8080:8080"
     depends_on:
       learning:
+        condition: service_healthy
+      harness:
         condition: service_healthy
 
 volumes:

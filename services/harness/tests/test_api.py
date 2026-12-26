@@ -1,0 +1,44 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from harness.main import app
+from harness.registry import TOOLS
+
+client = TestClient(app)
+CONTEXT = {"attempt_id": "att-1", "unit": "root_solving", "phase": "attempting", "selection": None,
+           "components": [{"id": "graph", "type": "graph"}], "available_tools": list(TOOLS)}
+
+
+def ask(text, **context):
+    return client.post("/api/harness/plan", json={"text": text, "context": {**CONTEXT, **context}})
+
+
+def test_a_known_phrase_needs_no_model():
+    reply = ask("give me a hint").json()
+    assert reply["outcome"] == "plan"
+    assert reply["understood_by"] == "phrase"
+    assert reply["actions"] == [{"id": "a1", "tool": "request_hint", "args": {}}]
+    assert [t["by"] for t in reply["tried"]] == ["phrase"]
+
+
+def test_an_unknown_request_is_unsupported():
+    reply = ask("tell me a joke").json()
+    assert (reply["outcome"], reply["reason"], reply["actions"]) == ("unsupported", "not_understood", [])
+    assert reply["understood_by"] == "none"
+
+
+def test_an_understood_request_that_cannot_happen_now_says_so():
+    reply = ask("give me a hint", available_tools=["resume_session"]).json()
+    assert (reply["outcome"], reply["reason"], reply["actions"]) == ("unsupported", "not_available", [])
+
+
+@pytest.mark.parametrize("body", [
+    {"text": "x" * 301, "context": CONTEXT}, {"text": "undo"},
+    {"text": "undo", "context": {**CONTEXT, "learner_name": "Arjun"}},
+])
+def test_only_the_listed_fields_are_accepted(body):
+    assert client.post("/api/harness/plan", json=body).status_code == 422
+
+
+def test_health():
+    assert client.get("/health").status_code == 200

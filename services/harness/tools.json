@@ -1,0 +1,177 @@
+{
+  "resume_session": {
+    "says": "Reopen an earlier lesson.",
+    "gives": "active_equation",
+    "args": {
+      "when": {
+        "kind": "string",
+        "optional": false,
+        "choices": [
+          "latest",
+          "yesterday"
+        ]
+      }
+    }
+  },
+  "open_unit": {
+    "says": "Start a lesson on one skill.",
+    "gives": "active_equation",
+    "args": {
+      "unit": {
+        "kind": "unit",
+        "optional": false,
+        "choices": []
+      }
+    }
+  },
+  "next_activity": {
+    "says": "Go on to the next question.",
+    "gives": "active_equation",
+    "args": {}
+  },
+  "pause_session": {
+    "says": "Pause the lesson and save it.",
+    "gives": null,
+    "args": {}
+  },
+  "navigate_back": {
+    "says": "Go back to the home page.",
+    "gives": null,
+    "args": {}
+  },
+  "request_hint": {
+    "says": "Give one hint.",
+    "gives": null,
+    "args": {}
+  },
+  "show_solution": {
+    "says": "Show how the question is solved.",
+    "gives": null,
+    "args": {}
+  },
+  "explain_unit": {
+    "says": "Explain a skill.",
+    "gives": null,
+    "args": {
+      "unit": {
+        "kind": "unit",
+        "optional": true,
+        "choices": []
+      }
+    }
+  },
+  "show_graph": {
+    "says": "Draw the graph of the equation.",
+    "gives": "model_id",
+    "args": {
+      "source": {
+        "kind": "reference",
+        "optional": true,
+        "choices": []
+      },
+      "position": {
+        "kind": "string",
+        "optional": false,
+        "choices": [
+          "beside",
+          "below"
+        ]
+      }
+    }
+  },
+  "make_adjustable": {
+    "says": "Let the student change a number in the equation themselves.",
+    "gives": null,
+    "args": {
+      "model": {
+        "kind": "reference",
+        "optional": true,
+        "choices": []
+      },
+      "coefficient": {
+        "kind": "string",
+        "optional": true,
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "value": {
+        "kind": "integer",
+        "optional": true,
+        "choices": []
+      }
+    }
+  },
+  "set_coefficient": {
+    "says": "Change a number in the equation to a new value the student gave.",
+    "gives": null,
+    "args": {
+      "coefficient": {
+        "kind": "string",
+        "optional": true,
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "from_value": {
+        "kind": "integer",
+        "optional": true,
+        "choices": []
+      },
+      "value": {
+        "kind": "integer",
+        "optional": false,
+        "choices": []
+      }
+    }
+  },
+  "hide_component": {
+    "says": "Close something on screen.",
+    "gives": null,
+    "args": {
+      "target": {
+        "kind": "string",
+        "optional": true,
+        "choices": [
+          "graph",
+          "explanation"
+        ]
+      }
+    }
+  },
+  "undo": {
+    "says": "Undo the last change to the graph or layout.",
+    "gives": null,
+    "args": {}
+  },
+  "redo": {
+    "says": "Redo what was undone.",
+    "gives": null,
+    "args": {}
+  },
+  "read_aloud": {
+    "says": "Read something on screen aloud.",
+    "gives": null,
+    "args": {
+      "target": {
+        "kind": "string",
+        "optional": true,
+        "choices": [
+          "question",
+          "graph",
+          "hint",
+          "explanation"
+        ]
+      }
+    }
+  },
+  "stop_speaking": {
+    "says": "Stop reading aloud.",
+    "gives": null,
+    "args": {}
+  }
+}
