@@ -101,7 +101,10 @@ def ollama(model: str, transport: httpx.AsyncBaseTransport | None = None) -> Ask
 
 def groq(model: str) -> Ask:
     async def ask(text: str, context: dict, schema: dict) -> object:
-        return await _ask_groq(model, messages(text, context), schema, "plan", 0)
+        # No schema: it costs more than the request, and Groq refuses tools without arguments. `validate` checks every plan.
+        rules, request = messages(text, context)
+        rules = {**rules, "content": rules["content"] + "\nAnswer with JSON only, in the shape of the examples."}
+        return await _ask_groq(model, [rules, request], None, "plan", 0)
     return ask
 
 
@@ -121,12 +124,13 @@ async def _ask_ollama(model: str, chat: list[dict], schema: dict, most: int, tem
     return json.loads(reply.json()["message"]["content"])
 
 
-async def _ask_groq(model: str, chat: list[dict], schema: dict, name: str, temperature: float) -> object:
+async def _ask_groq(model: str, chat: list[dict], schema: dict | None, name: str, temperature: float) -> object:
     try:
         async with AsyncGroq(max_retries=0) as client:      # a 429 must move on at once
             reply = await client.chat.completions.create(
                 model=model, messages=chat, temperature=temperature, reasoning_effort="low",
-                response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}})
+                response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}}
+                if schema else {"type": "json_object"})
     except RateLimitError as error:
         raise RateLimited from error
     except APIStatusError as error:
@@ -197,7 +201,8 @@ async def warm_up() -> None:
 def _offered(context: dict) -> list[str]:
     """Every tool can follow the opening of a lesson, except those that belong to one place."""
     return [name for name, tool in TOOLS.items() if not tool.phrase_only
-            and (name not in ("explore", "start_lesson", "set_time") or name in context["available_tools"])]
+            and (name not in ("explore", "start_lesson", "set_time") or name in context["available_tools"])
+            and not (name == "start_lesson" and "set_time" in context["available_tools"])]      # in a lesson, only known phrases start another
 
 
 def messages(text: str, context: dict) -> list[dict]:
