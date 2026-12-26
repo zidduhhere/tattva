@@ -93,6 +93,11 @@ def create_app(
         with store.lock:
             return sessions.allow_exploring(body.learner_id, body.unit)
 
+    @app.post("/internal/progress")     # for the conversation, which may read this but never change it
+    def progress(body: JourneyBody) -> dict:
+        with store.lock:
+            return {"states": sessions.states(body.learner_id), "next": sessions.journey(body.learner_id)["next"]}
+
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok"}

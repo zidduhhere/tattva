@@ -186,3 +186,9 @@ def test_what_a_skill_needs_comes_from_the_essential_links():
     assert needs("factor_pairs") == {"standard_form"}
     assert needs("root_solving") == {"standard_form", "factor_pairs", "factor_equivalence", "zero_product"}
     assert needs("graph_roots") == {"standard_form", "discriminant_value", "root_nature"}      # root_solving only helps
+
+
+def test_the_conversation_can_ask_how_far_the_student_is(student):
+    finish(student)
+    reply = student.http.post("/internal/progress", json={"learner_id": "guest"}).json()
+    assert reply == {"states": student.states(), "next": "factor_pairs"}
