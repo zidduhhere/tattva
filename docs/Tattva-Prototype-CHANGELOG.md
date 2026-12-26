@@ -59,3 +59,14 @@ Compare new files against the latest design and plan independently. Add a dated 
 | R01-07 | Composing: one call normally, two at most, 15 s in total. Commands: three calls at most, 12 s in total. Transcription is counted separately. | Design: models, inference router. Plan: tasks 13 and 16 |
 | R01-08 | Header updated, missing table cell restored, `explore` added to the tool table. | Design |
 | R01-09 | Reuse the question seen longest ago as practice, never one from the same session. Otherwise end and say so. | Design: choosing an activity. Plan: task 5 |
+
+## R03 · 26 December 2026
+
+**Canvas workspace.** The project owner gave a reference picture: a blank dotted page with pen, highlighter, eraser and voice, where the system writes by hand and the graph can be dragged. It is specified in `docs/superpowers/specs/2026-12-26-tattva-canvas-design.md` and planned as tasks 21 to 24, ahead of tasks 18 to 20.
+
+| Area | Previously | Now |
+|---|---|---|
+| Workspace | A ruled notebook with panels | One dotted page shared by the student and Tattva |
+| Handwriting | Not included | Included. Read by a cloud model, corrected by the student, then marked by code |
+| Generated text | Explanation, question, follow-ups | Also a title and notes that point at the scene. Still no numbers from a model |
+| Movable things | Marigold | Blue pen, with a highlighter behind numbers that can change |

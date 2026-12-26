@@ -633,3 +633,40 @@ class Segment: level: Literal["L1","L2","L3"]; strategy: str; explanation: list[
 - [ ] **Step 3:** List AT-01 to AT-13, AT-15, AT-18 and V15-01 to V15-09 in `docs/demo-script.md`, each with the test that proves it. Add a test for any without one.
 - [ ] **Step 4:** Update `README.md` with setup and run commands. In both `README.md` and `CLAUDE.md`, fix the links to the renamed files in `docs/` and replace "no application code exists yet".
 - [ ] **Step 5:** Do the demo by voice three times in a row. Write down anything that went wrong. **Commit** `docs: demo script and setup`.
+
+---
+
+## Canvas change (tasks 21 to 24, done before tasks 18 to 20)
+
+**Spec:** `docs/superpowers/specs/2026-12-26-tattva-canvas-design.md`. Tasks 18 to 20 then use the new look.
+
+### Task 21: Ink
+
+**Files:** Create `web/src/ink.ts`, `web/src/ink.test.ts`, `web/src/components/{Page,InkLayer,Toolbar}.tsx`, `web/e2e/ink.spec.ts`; modify `web/src/workspace.ts`, `lesson.ts`
+
+**Interfaces:**
+- Produces: `Stroke`, `Tool = "select" | "pen" | "highlighter" | "eraser"`, `simplify(points)`, `outline(stroke): string` (SVG path), `hits(stroke, x, y, radius): boolean`, `readInk(saved): Stroke[]`; layout actions `draw`, `erase {ids}`; `Layout.ink`.
+
+- [ ] **Step 1: Write the failing tests:** a stroke survives saving; damaged saved ink is dropped without losing the rest; erase removes only touched strokes; draw, erase, graph change and undo, redo run in one order; 600 strokes at most. In the browser: draw, reload, still there; a tap with the pen still reaches a line and a handle; one eraser sweep is one undo; a new question starts clean.
+- [ ] **Step 2:** Run. Expected: FAIL. **Step 3:** Implement. **Step 4:** Run. Expected: PASS. **Step 5: Commit** `feat(web): ink on the page`.
+
+### Task 22: The lesson on the page
+
+**Files:** Create `web/src/components/Hand.tsx`; modify `Workspace.tsx`, `Graph.tsx`, `Recap.tsx`, `WorkingEditor.tsx`, `CommandBar.tsx`, `App.tsx`, `Home.tsx`, `styles.css`
+
+- [ ] **Step 1:** Update the browser tests for the new controls. Add: whole numbers on both axes fall on the page's dots, before and after a drag; the "drag me" note goes after the first drag; every action can be reached with the keyboard; with reduced motion nothing is hidden while it is "written".
+- [ ] **Step 2:** Implement, compare screenshots with the reference picture, run everything. **Commit** `feat(web): the lesson on a dotted page`.
+
+### Task 23: Reading handwriting
+
+**Files:** Create `services/harness/harness/reading.py`, `services/harness/tests/test_reading.py`; modify harness `main.py`, `web/src/api.ts`, `lesson.ts`, `Workspace.tsx`
+
+- [ ] **Step 1: Write the failing tests:** not a PNG, too big, blank reply, model down and no key each give their code; the reply is cut to 20 lines of 200 characters; the prompt says to copy mistakes. In the browser, with the reply faked: ink becomes lines, **no submission is sent until the second press**, a corrected line is what gets sent, a failure keeps the ink.
+- [ ] **Step 2:** Implement and run. **Commit** `feat: read handwritten work`. With a key: 10 samples written by hand on the page, count lines read exactly.
+
+### Task 24: Exploring on the page
+
+**Files:** Modify `Explore.tsx`, `Scene.tsx`, `Segment.tsx`, composer `segment.py`, `checks.py`, `compose.py` and their tests
+
+- [ ] **Step 1: Write the failing tests:** `title` and `notes` go through the same text checks; an unknown `at` is rejected; notes follow their target while it is dragged; older saved segments without them still open.
+- [ ] **Step 2:** Implement and run. **Commit** `feat: explanations written on the page`.
