@@ -1,0 +1,15 @@
+# Only `web` is reachable from the laptop. Everything else talks inside Docker.
+x-service: &service
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+services:
+  marker:
+    <<: *service
+    build: services/marker
+    volumes:
+      - ../knowledge_base/knowledge:/knowledge:ro

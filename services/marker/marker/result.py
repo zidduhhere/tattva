@@ -13,7 +13,7 @@ class LineResult(BaseModel):
 
 
 class FirstError(BaseModel):
-    line: int                   # counted from 1
+    line: int | None = None     # counted from 1; none for form answers
     error: str
     detail: dict | None = None
     after_gap: bool = False     # an unreadable line sits just before it
