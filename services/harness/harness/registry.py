@@ -41,7 +41,7 @@ TOOLS: dict[str, Tool] = {
         "when": Arg("yesterday only if the student says so", ("latest", "yesterday"))}, "active_equation", True),
     "start_lesson": Tool("Start practising, or note what the student says about an exam or how long they have. "
                          "Use it even when they give only one of these.", {
-        "topic": Arg("factorisation for solving equations with brackets, discriminant for graphs, curves and kinds of roots; "
+        "topic": Arg("only one of these two; for a single skill use open_unit. factorisation for solving equations with brackets, discriminant for graphs, curves and kinds of roots; "
                      "null if not said", ("factorisation", "discriminant"), optional=True),
         "minutes": Arg("how many minutes they have in all, 0 if they say there is no limit, or null if not said", kind="integer", optional=True),
         "exam": Arg("when their exam or test is, or null if they mention none", ("today", "tomorrow", "this_week", "later"), optional=True)},
@@ -217,12 +217,13 @@ def plan_schema(tools: Collection[str] | None = None) -> dict:
 
 
 def tool_specs(names: Collection[str]) -> list[dict]:
-    """The same tools in the form Groq takes for tool calls. Optional arguments may be left out."""
+    """The same tools in the form Groq takes for tool calls. Optional arguments may be left out or null:
+    Groq refuses the whole reply when a call doesn't fit."""
     specs = []
     for action in plan_schema(names)["properties"]["actions"]["items"]["anyOf"]:
         name, given = action["properties"]["tool"]["enum"][0], action["properties"]["args"]["properties"]
         specs.append({"type": "function", "function": {"name": name, "description": TOOLS[name].says, "parameters": {
-            "type": "object", "properties": {key: arg["anyOf"][0] if "anyOf" in arg else arg for key, arg in given.items()},
+            "type": "object", "properties": given,
             "required": [key for key, arg in given.items() if "anyOf" not in arg]}}})
     return specs
 

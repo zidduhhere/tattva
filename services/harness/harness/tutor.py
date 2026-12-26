@@ -121,6 +121,7 @@ def _situation(text: str, context: dict, sees: bool = False) -> str:
              context.get("shown") and "On screen:\n" + "\n".join(context["shown"]),
              "Notes:\n" + notes(text, context),
              context.get("phase") is None and "Skills in this topic: " + ", ".join(map(_plain, units())) + ".",
+             f"To start again from the beginning, open {_plain(context.get('unit') or unit_names()[0])}.",
              _progress(context.get("progress")),
              _page(context.get("canvas"), sees)]
     return "\n\n".join(part for part in parts if part)
@@ -169,13 +170,20 @@ def tutor(model: str, sees: bool = False):
         except RateLimitError as error:
             raise RateLimited from error
         except APIStatusError as error:
-            raise Unavailable(f"status {error.status_code}") from error
+            raise Unavailable(f"status {error.status_code} {_code(error)}".strip()) from error
         except GroqError as error:
             raise Unavailable from error
         if actions:
             return {"outcome": "plan", "actions": actions}
         return {"outcome": "talk", "actions": [], "says": message.content or ""}
     return ask
+
+
+def _code(error: APIStatusError) -> str:
+    """Groq's own name for what went wrong. Its message is left out, because it can repeat what the student said."""
+    body = error.body if isinstance(error.body, dict) else {}
+    details = body.get("error") if isinstance(body.get("error"), dict) else body
+    return str(details.get("code") or "")
 
 
 def _arguments(function) -> dict:

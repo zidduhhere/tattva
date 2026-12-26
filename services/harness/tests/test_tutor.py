@@ -214,3 +214,34 @@ def test_no_more_is_done_than_was_asked_for(monkeypatch):
 def test_naming_what_is_being_practised_is_not_help():
     assert spoken("I can hear you! Want to keep practising factorising that quadratic?", "can you hear me").helps is False
     assert spoken("Look at the factors of the last number.").helps is True
+
+
+def test_what_was_not_said_may_be_left_out_or_null():
+    """Groq throws the whole reply away when a tool call doesn't fit, so what we ask for must be allowed."""
+    from harness.registry import tool_specs
+    [spec] = tool_specs(["start_lesson"])
+    parameters = spec["function"]["parameters"]
+    assert parameters["required"] == []
+    assert all({"type": "null"} in arg["anyOf"] for arg in parameters["properties"].values())
+
+
+@pytest.mark.parametrize("context, skill", [(LESSON, "root solving"), (HOME, "standard form")])
+def test_it_is_told_how_to_start_again(monkeypatch, context, skill):
+    routed, groq = talk(monkeypatch, "actually I would like to start from scratch", ("open_unit", {"unit": skill.replace(" ", "_")}), context=context)
+    assert f"To start again from the beginning, open {skill}." in groq.asked[0]["messages"][1]["content"]
+    assert [a.tool for a in routed.plan.actions] == ["open_unit"]
+
+
+def test_the_log_says_why_a_model_failed_but_not_what_was_said(monkeypatch, caplog):
+    import httpx
+    from groq import BadRequestError
+    reply = httpx.Response(400, request=httpx.Request("POST", "https://api.groq.com"))
+    error = BadRequestError("no", response=reply, body={"error": {"code": "tool_use_failed", "failed_generation": "my secret"}})
+
+    class Refuses(Groq):
+        async def create(self, **_):
+            raise error
+    monkeypatch.setattr(tutor, "AsyncGroq", Refuses())
+    routed = asyncio.run(route("my secret", LESSON, [Provider("cloud_large", 1, tutor.tutor("m"))]))
+    assert routed.tried[0]["result"] == "unavailable: status 400 tool_use_failed"
+    assert "my secret" not in str(routed.tried)

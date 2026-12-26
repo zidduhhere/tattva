@@ -69,6 +69,8 @@ async def route(text: str, context: dict, providers: list[Provider]) -> RoutedPl
             result = "too slow"
         except RateLimited:
             result = "rate limited"
+        except Unavailable as error:
+            result = f"unavailable: {error}" if str(error) else "unavailable"
         except (InvalidPlan, ValueError) as error:
             result = f"invalid: {error}"[:120]
         except Exception:       # whatever went wrong with one model, the next may still work
