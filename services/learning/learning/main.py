@@ -41,6 +41,10 @@ class WorkspaceBody(_Body):
     layout: dict | None = None
 
 
+class TimeBody(_Body):
+    remaining_s: Annotated[int, Field(ge=60, le=7200)] | None
+
+
 class SubmissionBody(_Body):
     submission_id: Annotated[str, Field(min_length=1, max_length=100)]
     expected_revision: Annotated[int, Field(ge=0)]
@@ -123,6 +127,11 @@ def _routes(sessions: Sessions, demo_mode: bool) -> APIRouter:
         with lock:
             sessions.save_workspace(session_id, body.draft, body.layout)
         return Response(status_code=204)
+
+    @routes.post("/sessions/{session_id}/time")
+    def set_time(session_id: str, body: TimeBody) -> dict:
+        with lock:
+            return sessions.set_time(session_id, body.remaining_s)
 
     @routes.post("/sessions/{session_id}/{action}")
     def act(session_id: str, action: Literal["pause", "resume", "next", "end", "confirm-resolved"]) -> dict:

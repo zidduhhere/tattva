@@ -1,23 +1,26 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { announce, command, hear, useReport } from "../commands";
 import { useExplore } from "../explore";
 import type { Tool } from "../ink";
+import { useLesson } from "../lesson";
 import { pickUp, useTool } from "../tool";
 import { MicProblem, type Recording, hush, record } from "../voice";
 import { Icon } from "./Icon";
 
 const TOOLS: [Exclude<Tool, "none">, string, string][] = [
   ["pen", "Pen", "p"], ["highlighter", "Highlighter", "h"], ["eraser", "Eraser", "e"]];
+const SHOWN_MS = 8000;
 let typing = false;             // stays open from one screen to the next
 const watching = new Set<() => void>();
 const showTyping = (open: boolean) => { typing = open; watching.forEach((changed) => changed()); };
 export const toggleTyping = () => showTyping(!typing);
 export const useTyping = () => useSyncExternalStore((changed) => { watching.add(changed); return () => watching.delete(changed); }, () => typing);
 
-/** The tools, what Tattva says back, and the actions for this screen. */
-export function Dock({ left, right }: { left?: ReactNode; right?: ReactNode }) {
+/** The tools, and what Tattva says back. */
+export function Dock() {
   const report = useReport();
   const exploring = useExplore().state !== null;
+  const inLesson = useLesson().view !== null;
   const tool = useTool();
   const open = useTyping();
   const first = useRef(true);
@@ -78,11 +81,21 @@ export function Dock({ left, right }: { left?: ReactNode; right?: ReactNode }) {
   const choices = report.question?.choices.map(({ label }, index) => ({ label, pick: () => command.choose(index) }))
     ?? report.examples?.map((label) => ({ label, pick: () => command.ask(label) }));
   const answer = [report.message, report.question?.text].filter(Boolean).join(" ");
+  // What was said clears away by itself, unless it is waiting for an answer.
+  const [old, setOld] = useState<typeof report | null>(null);
+  useEffect(() => {
+    if (report.busy || report.question || report.examples) return;
+    const timer = window.setTimeout(() => setOld(report), SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [report]);
   const talking = recording || report.heard || report.busy || answer;
+
+  const shown = recording || old !== report;
 
   return (
     <section className="dock" aria-label="Ask Tattva">
-      <div className={talking ? "reply" : "reply is-empty"} aria-live="polite">
+      <div className={talking && shown ? "reply" : "reply is-empty"} aria-live="polite">
+        {shown && <>
         {recording && <p>Listening. Press Escape to cancel.</p>}
         {!recording && report.heard && <p className="quiet" data-testid="heard">You asked: “{report.heard}”</p>}
         {!recording && report.busy && !report.heard && <p className="quiet">Working out what you said…</p>}
@@ -91,16 +104,15 @@ export function Dock({ left, right }: { left?: ReactNode; right?: ReactNode }) {
           <div className="actions">{choices.map(({ label, pick }) => <button key={label} onClick={pick}>{label}</button>)}</div>
         )}
         {report.understood && !report.busy && !recording && <p className="quiet understood" data-testid="understood">{report.understood}</p>}
+        </>}
       </div>
       {open && (
         <form className="ask-row" onSubmit={send}>
           <input ref={box} aria-label="Ask Tattva" value={text} maxLength={300} autoComplete="off" enterKeyHint="send"
-            placeholder={`Ask for something, like “${exploring ? "why does that happen?" : "show the graph"}”`} onChange={(event) => setText(event.target.value)} />
+            placeholder={`Ask for something, like “${exploring ? "why does that happen?" : inLesson ? "show the graph" : "I have 20 minutes"}”`} onChange={(event) => setText(event.target.value)} />
           <button type="submit">Ask</button>
         </form>
       )}
-      <div className="dock-row">
-        <div className="dock-side">{left}</div>
         <div className="toolbar" role="group" aria-label="Tools">
           {TOOLS.map(([name, label, letter]) => (
             <button key={name} className="tool" aria-label={label} title={`${label} (${letter.toUpperCase()})`} aria-pressed={tool === name}
@@ -110,8 +122,6 @@ export function Dock({ left, right }: { left?: ReactNode; right?: ReactNode }) {
           <button className={recording ? "talk is-live" : "talk"} aria-label={recording ? "Stop and send" : "Talk"}
             title={recording ? "Stop and send" : "Talk"} onClick={talk}><Icon name="voice" /></button>
         </div>
-        <div className="dock-side is-end">{right}</div>
-      </div>
     </section>
   );
 }

@@ -6,8 +6,11 @@ import { handlers } from "./handlers";
 import { lesson } from "./lesson";
 import { type Args, Commander, EXAMPLES, QUIET, type Report, type ToolName } from "./orchestrator";
 import { canSpeak, speak } from "./voice";
+import { wish } from "./wish";
 
 const ANYWHERE: ToolName[] = ["resume_session", "open_unit", "navigate_back", "stop_speaking"];
+const STARTING: ToolName[] = [...ANYWHERE, "start_lesson", "explore"];
+const ELSEWHERE = ["explore", "start_lesson"];       // tools that make no sense inside a lesson
 
 const EXPLORING: ToolName[] = [...ANYWHERE, "explore", "undo", "read_aloud"];
 
@@ -25,9 +28,12 @@ function context(): PlanContext {
   return {
     attempt_id: view?.attempt?.id ?? null, unit: view?.activity?.unit ?? null, phase: view?.phase ?? null,
     selection: selection && component(selection), components: components.map(component),
-    available_tools: view ? Object.keys(handlers).filter((name) => name !== "explore") : ANYWHERE,
+    available_tools: view && view.phase !== "done" ? Object.keys(handlers).filter((name) => !ELSEWHERE.includes(name))
+      : view ? [...STARTING, "next_activity"] : STARTING,
   };
 }
+
+const STARTERS = ["I have an exam tomorrow and 20 minutes", "Practise solving by factorising"];
 
 let report = QUIET;
 const listeners = new Set<() => void>();
@@ -38,7 +44,7 @@ const show = (next: Report) => {
 
 export const command = new Commander(
   (text) => api.plan(text, context()), handlers, () => lesson.state.view?.attempt?.id ?? null, show,
-  () => (explore.now.state ? ["Why does that happen?", "Explain this using cricket", "Show me another example"] : EXAMPLES));
+  () => (explore.now.state ? ["Why does that happen?", "Explain this using cricket", "Show me another example"] : lesson.state.view ? EXAMPLES : wish.now.page?.says ?? STARTERS));
 /** Tell the student something that did not come from a request. */
 export const announce = (message: string) => show({ ...QUIET, message });
 
@@ -60,7 +66,8 @@ export async function hear(sound: Blob) {
   }
   if (!text) return announce(NOT_HEARD.no_speech!);
   await command.ask(text);
-  const answer = [report.message, report.question?.text].filter(Boolean).join(" ");
+  const written = location.pathname === "/quadratics" ? wish.now.page?.title : "";       // the page asked something back
+  const answer = [report.message, report.question?.text].filter(Boolean).join(" ") || written;
   if (answer && canSpeak()) speak(answer);
 }
 

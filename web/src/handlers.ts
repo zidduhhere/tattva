@@ -1,17 +1,22 @@
 /** What each tool does. Buttons and spoken requests use the same functions. */
 import { type LessonSummary, type SessionView, api } from "./api";
-import { explore } from "./explore";
+import { UNIT, explore } from "./explore";
 import { currentLearner } from "./learner";
 import { lesson } from "./lesson";
 import { type Coefficient, type Coeffs, describe, equationText } from "./maths";
-import { Cannot, type Handlers } from "./orchestrator";
+import { Cannot, type Handlers, type Topic } from "./orchestrator";
 import { goTo } from "./route";
 import { fill, showing, statement } from "./segment";
 import { keepSign, matchCoefficient, minus, nameOf } from "./targets";
 import { canSpeak, hush, speak } from "./voice";
+import { wish } from "./wish";
 import { endTitle, pretty, unitName, when } from "./words";
 
 const LESSON_LENGTH_S = 600;
+const LONGEST_MIN = 120;        // more than this is as good as no limit
+const TOPICS: Record<Topic, string> = { factorisation: "Solving by factorising", discriminant: "Graphs and roots" };
+
+const seconds = (minutes: number | null) => (minutes && minutes > 0 && minutes <= LONGEST_MIN ? minutes * 60 : null);
 
 /** Wait for anything still being answered, so the action works on what is true now. */
 async function openLesson(): Promise<SessionView> {
@@ -64,6 +69,33 @@ export const handlers: Handlers = {
     await lesson.open(chosen.session_id);
     goTo(`/session/${chosen.session_id}`);
     return { says: `Opened your ${unitName(chosen.unit).toLowerCase()} lesson from ${when(chosen.updated_at)}.`, gives: equation() };
+  },
+
+  async start_lesson(said) {
+    const { topic, minutes, exam } = wish.add(said);
+    if (!topic || (exam && minutes === null)) {
+      await wish.write();       // the page asks for what is missing
+      goTo("/quadratics");
+      return { says: "" };
+    }
+    const budget_s = seconds(minutes);
+    await lesson.start({ learner_id: currentLearner(), goal: "quick_revision", path: topic, budget_s });
+    wish.forget();
+    goTo(`/session/${lesson.state.view!.session_id}`);
+    return { says: `${TOPICS[topic]}${budget_s ? `, ${minutes} minute${minutes === 1 ? "" : "s"}` : ""}.`, gives: equation() };
+  },
+
+  async set_time({ minutes }) {
+    await openLesson();
+    const left = seconds(minutes);
+    await lesson.setTime(left);
+    return { says: left ? `You have ${minutes} minute${minutes === 1 ? "" : "s"} from now.` : "There's no time limit now." };
+  },
+
+  async check_work() {
+    const { phase } = await openLesson();
+    if (phase === "recap" || !lesson.check) throw new Cannot("This question is finished.");
+    return { says: await lesson.check() };
   },
 
   async open_unit({ unit }) {
@@ -210,7 +242,11 @@ export const handlers: Handlers = {
   },
 
   async explore({ request, strategy }) {
-    if (!explore.now.state) throw new Cannot("Open nature of roots first, then ask that.");
+    if (!explore.now.state) {
+      await explore.open();
+      if (!explore.now.state) throw new Cannot(explore.now.problem ?? "That can't be opened right now.");
+      goTo(`/explore/${UNIT}`);
+    }
     const reply = await explore.ask(request, strategy);
     if (!reply) return { says: "" };
     if (reply.choose) {

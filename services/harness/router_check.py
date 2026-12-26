@@ -14,12 +14,16 @@ from harness.registry import TOOLS
 from harness.router import providers, route
 
 LESSON = {"attempt_id": "x", "unit": "root_solving", "phase": "attempting", "selection": None,
-          "components": [{"id": "question", "type": "question"}], "available_tools": list(TOOLS)}
+          "components": [{"id": "question", "type": "question"}], "available_tools": [t for t in TOOLS if t not in ("explore", "start_lesson")]}
 HOME = {"attempt_id": None, "unit": None, "phase": None, "selection": None, "components": [],
-        "available_tools": ["resume_session", "open_unit", "navigate_back", "stop_speaking"]}
+        "available_tools": ["resume_session", "open_unit", "navigate_back", "stop_speaking", "start_lesson", "explore"]}
 
 # (request, what a person would accept: tools in order, each with the arguments that matter)
 CASES = [
+    ("my unit test is on friday and I can only spare about fifteen minutes", HOME, [("start_lesson", {"minutes": 15, "exam": "this_week"})]),
+    ("got a paper tomorrow morning, want to go over brackets and stuff", HOME, [("start_lesson", {"topic": "factorisation", "exam": "tomorrow"})]),
+    ("I've only got until the bus comes, like ten minutes", HOME, [("start_lesson", {"minutes": 10, "exam": None})]),
+    ("actually I need to leave in five minutes", LESSON, [("set_time", {"minutes": 5})]),
     ("put the picture of the curve next to my sum and give me something to drag for the last number",
      LESSON, [("show_graph", {"position": "beside"}), ("make_adjustable", {"coefficient": "c"})]),
     ("what happens to the picture if the 6 was 9 instead", LESSON, [("set_coefficient", {"from_value": 6, "value": 9, "coefficient": (None, "c")})]),

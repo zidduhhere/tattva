@@ -664,6 +664,16 @@ class Segment: level: Literal["L1","L2","L3"]; strategy: str; explanation: list[
 - [ ] **Step 1: Write the failing tests:** not a PNG, too big, blank reply, model down and no key each give their code; the reply is cut to 20 lines of 200 characters; the prompt says to copy mistakes. In the browser, with the reply faked: ink becomes lines, **no submission is sent until the second press**, a corrected line is what gets sent, a failure keeps the ink.
 - [ ] **Step 2:** Implement and run. **Commit** `feat: read handwritten work`. With a key: 10 samples written by hand on the page, count lines read exactly.
 
+### Task 25: Only the canvas
+
+Done before Task 24. Design: "Only the canvas" in the canvas design.
+
+**Files:** harness `registry.py`, `phrases.py`, `router.py`, `tools.json`; learning `main.py`, `sessions.py`; create composer `pages.py`, `tests/test_pages.py`; web `wish.ts`, `screens/Topic.tsx` (replaces `Quadratics.tsx`), `handlers.ts`, `commands.ts`, `Dock.tsx`, `Workspace.tsx`, `Explore.tsx`, `styles.css`
+
+- [ ] **Step 1: Failing tests, services:** `start_lesson` from "I have an exam tomorrow and 20 minutes", "20 minutes", "graphs and roots for half an hour"; not offered inside a lesson, where "5 minutes left" means `set_time`; a model's plan with `check_work` is refused, also after an action that opens a lesson; `POST /sessions/{id}/time` sets and clears the time left; `POST /api/composer/page` asks for topic, then time, and every line it offers is understood by a phrase.
+- [ ] **Step 2: Failing tests, browser:** said in one go starts the lesson with the right time; said in parts is remembered; no pill buttons on any screen; "check my work" typed marks the work; a "why" question on the topic canvas opens exploring with an answer.
+- [ ] **Step 3:** Implement, run everything. **Commit** `feat: only the canvas`.
+
 ### Task 24: Exploring on the page
 
 **Files:** Modify `Explore.tsx`, `Scene.tsx`, `Segment.tsx`, composer `segment.py`, `checks.py`, `compose.py` and their tests

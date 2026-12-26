@@ -10,7 +10,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import Field
 
 from .compose import Cache, Infer, ModelDown, Reply, compose, reply_schema
-from .content import load_unit
+from .content import load_unit, unit_names
+from .pages import PageText, Wish, opening
 from .scenes import safe_scene
 from .segment import Closed, Scene
 
@@ -69,6 +70,12 @@ def create_app(infer: Infer | None = None, permission: Permission = _ask_learnin
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    @app.post("/api/composer/page")
+    def page(body: Wish) -> PageText:
+        if body.unfinished and body.unfinished.unit not in unit_names():
+            raise HTTPException(422, "There is no such unit.")
+        return opening(body)
 
     @app.post("/api/composer/segments")
     async def segments(body: SegmentBody) -> dict:

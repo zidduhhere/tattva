@@ -13,6 +13,51 @@
       }
     }
   },
+  "start_lesson": {
+    "says": "Start practising, or note what the student says about an exam or how long they have. Use it even when they give only one of these.",
+    "gives": "active_equation",
+    "args": {
+      "topic": {
+        "kind": "string",
+        "optional": true,
+        "choices": [
+          "factorisation",
+          "discriminant"
+        ]
+      },
+      "minutes": {
+        "kind": "integer",
+        "optional": true,
+        "choices": []
+      },
+      "exam": {
+        "kind": "string",
+        "optional": true,
+        "choices": [
+          "today",
+          "tomorrow",
+          "this_week",
+          "later"
+        ]
+      }
+    }
+  },
+  "set_time": {
+    "says": "Change how many minutes are left, when the student says how long they have.",
+    "gives": null,
+    "args": {
+      "minutes": {
+        "kind": "integer",
+        "optional": false,
+        "choices": []
+      }
+    }
+  },
+  "check_work": {
+    "says": "Send what the student has written to be marked.",
+    "gives": null,
+    "args": {}
+  },
   "open_unit": {
     "says": "Start learning or practising one skill the student names.",
     "gives": "active_equation",

@@ -58,6 +58,18 @@ Added the same day, from the owner's second picture and notes.
 - **Typing a request** is in the "More" menu, or press `/`.
 - Ink drawn on home and other pages of buttons is not saved.
 
+### Only the canvas
+
+Asked for on 26 December: no forms and no buttons, only the canvas and the toolbar. What is on the page is written by the composer. Exams and time are understood by the harness from what the student says.
+
+- **Choosing what to do is a conversation.** Tattva writes a question and a few things the student could say, beside a curve to drag. The student talks, types or taps one of those lines. All three go through the harness as the same request.
+- **The harness reads three facts** into `start_lesson {topic, minutes, exam}`. Each may be missing. The browser remembers them until the lesson starts; the composer's page asks for the next missing one. Topic is always needed. Time is asked for only when there is an exam.
+- **An exam changes only that:** Tattva asks how long there is. It does not change marking, question choice or evidence, and is not saved.
+- **`set_time {minutes}`** changes the time left in an open lesson. `learning` still keeps the clock.
+- **`check_work`** sends what is on the page to be marked, exactly as tapping "Check my work" does. It runs only when the student says one of a few exact phrases. Models are never offered it, and a plan from a model that contains it is refused.
+- **Things to tap are handwritten lines,** not pills. They stay real buttons underneath, so keyboards and screen readers work, and a lesson can be finished without a microphone.
+- The top bar stays, as in the owner's pictures: logo, topic, undo, redo and the menu.
+
 ## Parts
 
 ```mermaid

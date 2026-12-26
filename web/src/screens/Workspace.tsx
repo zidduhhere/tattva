@@ -15,10 +15,13 @@ import { TopBar } from "../components/TopBar";
 import { WorkingEditor } from "../components/WorkingEditor";
 import { isWorking, picture, workBottom } from "../ink";
 import { lesson, useLesson } from "../lesson";
-import { endMessage, endTitle, nudge, pretty, unitName } from "../words";
+import { endMessage, endTitle, nudge, pretty, recapTitle, unitName } from "../words";
 
 const ROOM_TO_WORK = 240;       // page units left free under a question
 const LEFT_COLUMN = 744;
+const READ = "I read your writing as this. Fix anything I got wrong, then check it.";
+const UNREADABLE = "I couldn't read that. Tap the page to type it instead.";
+const NO_LINES = "Write at least one line first.", NO_NUMBERS = "Fill in your answer with whole numbers first.";
 
 type Draft = string[] | FormDraft;
 
@@ -63,7 +66,7 @@ export function Workspace({ id }: { id: string }) {
         <p>Your work and your place are saved.</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
         <div className="actions">
-          <button className="primary" onClick={() => lesson.open(id).catch((error: Error) => setProblem(error.message))}>Carry on</button>
+          <button onClick={() => lesson.open(id).catch((error: Error) => setProblem(error.message))}>Carry on</button>
           <button onClick={() => press("navigate_back", {})}>Back to home</button>
         </div>
       </Notice>
@@ -75,7 +78,7 @@ export function Workspace({ id }: { id: string }) {
         <p>{endMessage(view)}</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
         <div className="actions">
-          <button className="primary" onClick={() => press("navigate_back", {})}>Back to home</button>
+          <button onClick={() => press("navigate_back", {})}>Back to home</button>
           {view.outcome === "achieved" && <button disabled={state.busy} onClick={() => press("next_activity", {})}>Practise more</button>}
         </div>
       </Notice>
@@ -120,23 +123,26 @@ function OpenLesson({ view }: { view: SessionView }) {
   }, [reads]);
 
   /** Turn ink into lines. The student sees them before anything is marked. */
-  const read = async (ids: string[], lines: string[]) => {
+  const read = async (ids: string[], lines: string[]): Promise<string> => {
     setReading("now");
     setNothingYet(false);
     try {
       const found = await api.read(await picture(ink.filter(({ id }) => ids.includes(id))));
-      if (lesson.state.view?.attempt?.id !== attempt.id) return;
+      if (lesson.state.view?.attempt?.id !== attempt.id) return "";
       drafts.current.set(lesson.state.history.present.reads + 1, [...lines, ...found.map((line) => line.replaceAll("^2", "²"))]);
       justRead.current = true;
       lesson.dispatch({ type: "read", ids });
+      return READ;
     } catch {
       givenUp.current = ids.join();
       setReading("failed");
+      return UNREADABLE;
     }
   };
 
-  const submit = async () => {
-    if (!open || busy || reading === "now") return;
+  /** Send the work, or read it first. Says what happened, for a student who asked aloud. */
+  const submit = async (): Promise<string> => {
+    if (!open || busy || reading === "now") return "";
     const lines = typed ? (draft as string[]).filter((line) => line.trim()) : [];
     const ids = typed ? ink.filter(isWorking({ top: area.current!.offsetTop, right: LEFT_COLUMN })).map(({ id }) => id) : [];
     // Ink that couldn't be read doesn't stop typed work from being checked.
@@ -145,11 +151,20 @@ function OpenLesson({ view }: { view: SessionView }) {
     const content: Content | null = typed ? (lines.length ? { lines } : null) : readForm(activity, draft as FormDraft);
     if (!content) {
       setNothingYet(true);
-      return;
+      return typed ? NO_LINES : NO_NUMBERS;
     }
     if (typed) setDraft(lines);
     await lesson.submit(content);
+    const after = lesson.state.view;
+    if (!after || lesson.state.problem) return lesson.state.problem ?? "";
+    return after.phase === "recap" ? `${recapTitle(after)}.` : nudge(after);
   };
+  const latest = useRef(submit);
+  latest.current = submit;
+  useEffect(() => {
+    lesson.check = () => latest.current();
+    return () => { lesson.check = null; };
+  }, []);
 
   const [areaHeight, setAreaHeight] = useState(ROOM_TO_WORK);
   useLayoutEffect(() => {
@@ -183,15 +198,15 @@ function OpenLesson({ view }: { view: SessionView }) {
 
           <div ref={area} className="work" style={{ minHeight: areaHeight }}>
             {typed
-              ? <WorkingEditor lines={draft as string[]} evaluation={attempt.evaluation} readOnly={!open} onChange={change} onSubmit={submit} />
+              ? <WorkingEditor lines={draft as string[]} evaluation={attempt.evaluation} readOnly={!open} onChange={change} onSubmit={() => void submit()} />
               : <AnswerForm activity={activity} draft={draft as FormDraft} disabled={!open} onChange={change} />}
           </div>
 
           <div className="said" aria-live="polite">
-            {nothingYet && <p>{typed ? "Write at least one line first." : "Fill in your answer with whole numbers first."}</p>}
+            {nothingYet && <p>{typed ? NO_LINES : NO_NUMBERS}</p>}
             {reading === "now" && <p>Reading your writing…</p>}
-            {reading === "done" && <p>I read your writing as this. Fix anything I got wrong, then check it.</p>}
-            {reading === "failed" && <p>I couldn't read that. Tap the page to type it instead.</p>}
+            {reading === "done" && <p>{READ}</p>}
+            {reading === "failed" && <p>{UNREADABLE}</p>}
             {unread && <p>I couldn't read all of that. This hasn't counted against you.</p>}
             {view.phase === "reflection" && !unread && <><p>{nudge(view)}</p><p>{pretty(attempt.probe ?? "")}</p></>}
             {view.phase === "pending" && <p>Your work is saved. It will be checked in a moment.</p>}
@@ -202,6 +217,13 @@ function OpenLesson({ view }: { view: SessionView }) {
             <ol className="hints" aria-live="polite">{hints.map((hint) => <li key={hint}><Hand>{pretty(hint)}</Hand></li>)}</ol>
           )}
           {recap && <Recap view={view} />}
+          <div className="actions">
+            {recap && <button disabled={busy} onClick={() => press("next_activity", {})}>Next question</button>}
+            {open && <button disabled={busy || reading === "now"} onClick={() => void submit()}>Check my work</button>}
+            {!recap && hints.length < 5 && (
+              <button disabled={!open || busy} onClick={() => press("request_hint", {})}>{hints.length ? "Another hint" : "Give me a hint"}</button>
+            )}
+          </div>
           {graph === "below" && <GraphPanel />}
         </section>
 
@@ -217,13 +239,7 @@ function OpenLesson({ view }: { view: SessionView }) {
           {explanation && <Explanation unit={explanation} />}
         </aside>
       </Page>
-      <Dock
-        left={!recap && hints.length < 5 && (
-          <button disabled={!open || busy} onClick={() => press("request_hint", {})}>{hints.length ? "Another hint" : "Give me a hint"}</button>
-        )}
-        right={recap
-          ? <button className="primary" disabled={busy} onClick={() => press("next_activity", {})}>Next question</button>
-          : open && <button className="primary" disabled={busy || reading === "now"} onClick={submit}>Check my work</button>} />
+      <Dock />
     </>
   );
 }

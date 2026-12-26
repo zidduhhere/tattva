@@ -1,4 +1,4 @@
-"""The only things a request can make the app do. No tool submits work, marks it or changes an estimate."""
+"""The only things a request can make the app do. No tool marks work or changes an estimate."""
 
 import json
 import os
@@ -31,6 +31,7 @@ class Tool:
     args: dict[str, Arg]
     gives: str = ""                   # what a later action can refer to
     opens_lesson: bool = False
+    phrase_only: bool = False         # never offered to a model, and refused if one asks for it
 
 
 _NUMBER = ("a", "b", "c")
@@ -38,6 +39,16 @@ _NUMBER = ("a", "b", "c")
 TOOLS: dict[str, Tool] = {
     "resume_session": Tool("Reopen an earlier lesson.", {
         "when": Arg("yesterday only if the student says so", ("latest", "yesterday"))}, "active_equation", True),
+    "start_lesson": Tool("Start practising, or note what the student says about an exam or how long they have. "
+                         "Use it even when they give only one of these.", {
+        "topic": Arg("factorisation for solving equations with brackets, discriminant for graphs, curves and kinds of roots; "
+                     "null if not said", ("factorisation", "discriminant"), optional=True),
+        "minutes": Arg("how many minutes they have in all, 0 if they say there is no limit, or null if not said", kind="integer", optional=True),
+        "exam": Arg("when their exam or test is, or null if they mention none", ("today", "tomorrow", "this_week", "later"), optional=True)},
+        "active_equation", True),
+    "set_time": Tool("Change how many minutes are left, when the student says how long they have.", {
+        "minutes": Arg("the minutes left from now, or 0 for no limit", kind="integer")}),
+    "check_work": Tool("Send what the student has written to be marked.", {}, phrase_only=True),
     "open_unit": Tool("Start learning or practising one skill the student names.", {"unit": Arg("the skill", kind="unit")}, "active_equation", True),
     "next_activity": Tool("Go on to the next question.", {}, "active_equation", True),
     "pause_session": Tool("Save the lesson and stop for now, whenever the student has to leave or take a break.", {}),
@@ -124,7 +135,7 @@ def complete(raw: object) -> object:
     return {"outcome": raw.get("outcome"), "actions": [asdict(action) for action in actions]}
 
 
-def validate(raw: object, available: list[str]) -> Plan:
+def validate(raw: object, available: list[str], by_model: bool = False) -> Plan:
     """Check a plan before anything runs. Used for every plan, whoever wrote it."""
     if not isinstance(raw, dict) or raw.get("outcome") not in OUTCOMES or not isinstance(raw.get("actions"), list):
         raise InvalidPlan("not a plan")
@@ -141,6 +152,8 @@ def validate(raw: object, available: list[str]) -> Plan:
     lesson_opens = False
     for item in raw["actions"]:
         action = _action(item, {a.id: a for a in actions})
+        if by_model and TOOLS[action.tool].phrase_only:
+            raise InvalidPlan(f"{action.tool} is not for models")
         # Opening a lesson changes what can be done, so later actions are checked again as they run.
         if action.tool not in available and not lesson_opens:
             raise InvalidPlan(f"{action.tool} is not available")
@@ -198,7 +211,7 @@ def plan_schema(tools: Collection[str] | None = None) -> dict:
 
     actions = [closed({"tool": {"type": "string", "enum": [name]},
                        "args": closed({key: field(arg) for key, arg in tool.args.items() if arg.kind != "reference"})})
-               for name, tool in TOOLS.items() if tools is None or name in tools]
+               for name, tool in TOOLS.items() if not tool.phrase_only and (tools is None or name in tools)]
     return closed({"outcome": {"type": "string", "enum": list(OUTCOMES)},
                    "actions": {"type": "array", "items": {"anyOf": actions}}})
 

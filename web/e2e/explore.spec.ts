@@ -5,8 +5,7 @@ const says = (page: Page) => page.getByTestId("graph-says");
 const steps = (page: Page) => page.getByRole("article");
 
 async function explore(page: Page, start?: string) {
-  await page.goto("/quadratics");
-  await page.getByRole("button", { name: "Explore nature of roots" }).click();
+  await page.goto("/explore/root_nature");
   await expect(steps(page)).toHaveCount(1);
   if (start) {
     await page.getByRole("button", { name: start, exact: true }).click();

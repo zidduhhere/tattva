@@ -10,6 +10,7 @@ import { PlainPage } from "../components/Page";
 import { TopBar } from "../components/TopBar";
 import { LEARNERS } from "../learner";
 import { goTo } from "../route";
+import { wish } from "../wish";
 import { unitName, when } from "../words";
 
 const TOPICS: [Topic, string][] = [
@@ -27,6 +28,7 @@ export function Home({ learner, onLearner }: Props) {
   const [over, setOver] = useState<Topic | null>(null);
   const [unfinished, setUnfinished] = useState<LessonSummary | null>(null);
 
+  useEffect(() => wish.forget(), []);
   useEffect(() => {
     let current = true;
     setUnfinished(null);

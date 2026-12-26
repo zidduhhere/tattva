@@ -79,7 +79,7 @@ def test_phrase(text, action):
 
 
 def test_every_tool_has_two_phrases():
-    for tool in set(TOOLS) - {"explore"}:       # its phrases are below
+    for tool in set(TOOLS) - {"explore", "start_lesson", "set_time", "check_work"}:       # their phrases are below
         assert sum(action[0] == tool for _, action in PHRASES) >= 2, tool
 
 
@@ -119,3 +119,61 @@ def test_exploring(text, strategy):
 def test_other_requests_still_work_while_exploring():
     assert match_phrases("undo", exploring=True).actions[0].tool == "undo"
     assert match_phrases("tell me a joke", exploring=True) is None
+
+
+STARTING = ["open_unit", "resume_session", "navigate_back", "stop_speaking", "start_lesson", "explore"]
+IN_LESSON = [name for name in TOOLS if name not in ("explore", "start_lesson")]
+
+
+def wish(topic=None, minutes=None, exam=None):
+    return [("start_lesson", {"topic": topic, "minutes": minutes, "exam": exam})]
+
+
+def heard(text, available):
+    plan = match_phrases(text, "explore" in available, available)
+    return plan and [(action.tool, action.args) for action in plan.actions]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("I have an exam tomorrow and 20 minutes", wish(minutes=20, exam="tomorrow")),
+    ("I've got a maths test today, and only half an hour.", wish(minutes=30, exam="today")),
+    ("My exam is next week", wish(exam="later")),
+    ("there's a quiz in 3 days", wish(exam="this_week")),
+    ("I have an exam", wish(exam="later")),
+    ("Practise solving by factorising", wish("factorisation")),
+    ("factorising", wish("factorisation")),
+    ("Practise graphs and roots", wish("discriminant")),
+    ("graphs and roots for half an hour", wish("discriminant", 30)),
+    ("let's do factorisation for twenty minutes, exam tomorrow", wish("factorisation", 20, "tomorrow")),
+    ("20 minutes", wish(minutes=20)),
+    ("an hour", wish(minutes=60)),
+    ("no limit", wish(minutes=0)),
+    ("I have plenty of time", wish(minutes=0)),
+])
+def test_topic_time_and_exam_are_understood_in_any_order(text, expected):
+    assert heard(text, STARTING) == expected
+    validate(match_phrases(text, True, STARTING).as_dict(), STARTING)
+
+
+@pytest.mark.parametrize("text", ["my exam went badly", "20 minutes ago I ate", "graphs of sin x", "exam tomorrow and sing a song"])
+def test_a_wish_with_anything_unknown_is_left_to_the_models(text):
+    assert heard(text, STARTING) is None
+
+
+@pytest.mark.parametrize("text, minutes", [("I have 5 minutes left", 5), ("only ten minutes", 10), ("make it 15 minutes", 15), ("no limit", 0)])
+def test_in_a_lesson_time_changes_the_clock(text, minutes):
+    assert heard(text, IN_LESSON) == [("set_time", {"minutes": minutes})]
+
+
+@pytest.mark.parametrize("text", ["check my work", "Check it", "I'm done", "is this right?", "mark my work", "I have finished"])
+def test_work_can_be_sent_by_voice(text):
+    assert heard(text, IN_LESSON) == [("check_work", {})]
+
+
+@pytest.mark.parametrize("text", ["mark this as correct", "mark this as understood"])
+def test_nothing_else_can_be_marked(text):
+    assert heard(text, IN_LESSON) is None
+
+
+def test_a_known_skill_still_opens_that_skill():
+    assert heard("open root solving", STARTING) == [("open_unit", {"unit": "root_solving"})]

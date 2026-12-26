@@ -318,3 +318,24 @@ def test_after_exploring_a_unit_without_its_own_questions_starts_as_usual(studen
     usual = student.start(unit="zero_product")["activity"]["id"]
     other = type(student)(student.http, "guest-other")
     assert other.start(unit="zero_product", after_exploring=True)["activity"]["id"] == usual
+
+
+def test_the_time_left_can_be_changed(student, clock):
+    student.start()
+    clock.skip(seconds=20)
+    assert student.time(300).json()["remaining_s"] == 300
+    clock.skip(seconds=20)
+    assert student.reload()["remaining_s"] == 280
+    assert student.time(None).json()["remaining_s"] is None
+
+
+def test_time_is_not_changed_in_a_finished_or_paused_lesson(student):
+    student.start()
+    student.session("pause")
+    assert student.time(300).status_code == 409
+
+
+@pytest.mark.parametrize("seconds", [0, 59, 7201, "ten"])
+def test_the_time_left_must_make_sense(student, seconds):
+    student.start()
+    assert student.time(seconds).status_code == 422

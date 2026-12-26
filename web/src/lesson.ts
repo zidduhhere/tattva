@@ -18,6 +18,8 @@ const EMPTY: LessonState = { view: null, curve: null, history: openLayout(), sel
 
 class LessonStore {
   state = EMPTY;
+  /** Set by the open question: sends what is on the page to be marked, and says what happened. */
+  check: (() => Promise<string>) | null = null;
   private listeners = new Set<() => void>();
   private unsaved: { draft?: unknown; layout?: unknown } = {};
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,6 +94,7 @@ class LessonStore {
 
   refresh = () => this.call(() => api.session(this.id));
   act = (action: Parameters<typeof api.act>[1]) => this.call(async () => { await this.flush(); return api.act(this.id, action); });
+  setTime = (seconds: number | null) => this.call(async () => { await this.flush(); return api.setTime(this.id, seconds); });
   hint = () => this.call(async () => { await api.hint(this.attempt.id); return api.session(this.id); });
   solution = () => this.call(() => api.solution(this.attempt.id));
   graphOpened = () => this.call(async () => { await api.graphOpened(this.attempt.id); return api.session(this.id); });

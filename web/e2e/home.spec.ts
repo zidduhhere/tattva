@@ -7,7 +7,7 @@ test("six topics, one of them ready", async ({ page }) => {
   await page.getByRole("button", { name: /^Geometry/ }).click();
   await expect(page.getByTestId("command-says")).toHaveText("Geometry isn't ready yet. Quadratic equations is.");
   await page.getByRole("button", { name: "Quadratic equations", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Start factorising" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Practise solving by factorising" })).toBeVisible();
 });
 
 test("an unfinished lesson is offered under its topic", async ({ page }) => {

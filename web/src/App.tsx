@@ -2,7 +2,7 @@ import { useLearner } from "./learner";
 import { usePath } from "./route";
 import { Explore } from "./screens/Explore";
 import { Home } from "./screens/Home";
-import { Quadratics } from "./screens/Quadratics";
+import { Topic } from "./screens/Topic";
 import { Workspace } from "./screens/Workspace";
 
 export function App() {
@@ -13,7 +13,7 @@ export function App() {
     <main>
       {session ? <Workspace key={session} id={session} />
         : path === "/explore/root_nature" ? <Explore key={learner} />
-          : path === "/quadratics" ? <Quadratics key={learner} learner={learner} />
+          : path === "/quadratics" ? <Topic key={learner} />
             : <Home key={learner} learner={learner} onLearner={chooseLearner} />}
     </main>
   );

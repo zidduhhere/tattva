@@ -18,7 +18,7 @@ export const RIGHT = ["(x-2)(x-3)=0", "x=2,3"];
 
 export async function startRevision(page: Page) {
   await page.goto("/quadratics");
-  await page.getByRole("button", { name: "Start factorising" }).click();
+  await page.getByRole("button", { name: "Practise solving by factorising" }).click();
   await page.getByRole("textbox", { name: "Line 1" }).waitFor();
 }
 

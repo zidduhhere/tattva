@@ -90,7 +90,7 @@ test("the graph comes back after reopening the lesson", async ({ page }) => {
 
 test("the graph waits for the prediction", async ({ page }) => {
   await page.goto("/quadratics");
-  await page.getByRole("button", { name: "Start graphs and roots" }).click();
+  await page.getByRole("button", { name: "Practise graphs and roots" }).click();
   await expect(page.getByRole("button", { name: "Show the graph" })).toBeDisabled();
   await expect(page.getByText("Make your prediction first")).toBeVisible();
   await page.getByRole("radio", { name: "Never" }).check();

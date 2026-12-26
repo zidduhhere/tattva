@@ -53,7 +53,7 @@ async def route(text: str, context: dict, providers: list[Provider]) -> RoutedPl
         plan = None
         try:
             raw = await asyncio.wait_for(provider.ask(text, context, schema), min(provider.timeout_s, left))
-            plan = validate(complete(raw), context["available_tools"])
+            plan = validate(complete(raw), context["available_tools"], by_model=True)
             result = "matched" if plan.outcome == "plan" else plan.outcome
         except TimeoutError:
             result = "too slow"
@@ -195,8 +195,9 @@ async def warm_up() -> None:
 
 
 def _offered(context: dict) -> list[str]:
-    """Every tool can follow the opening of a lesson, except `explore`, which has its own page."""
-    return [name for name in TOOLS if name != "explore" or name in context["available_tools"]]
+    """Every tool can follow the opening of a lesson, except those that belong to one place."""
+    return [name for name, tool in TOOLS.items() if not tool.phrase_only
+            and (name not in ("explore", "start_lesson", "set_time") or name in context["available_tools"])]
 
 
 def messages(text: str, context: dict) -> list[dict]:
@@ -244,5 +245,7 @@ _EXAMPLES = [
     ("I want to play with the number next to x", _plan(
         ("make_adjustable", {"coefficient": "b", "value": None}))),
     ("I have no idea how to start", _plan(("request_hint", {}))),
+    ("my algebra test is on thursday, I can spare a quarter of an hour", _plan(
+        ("start_lesson", {"topic": None, "minutes": 15, "exam": "this_week"}))),
     ("mark this question as correct", {"outcome": "unsupported", "actions": []}),
 ]

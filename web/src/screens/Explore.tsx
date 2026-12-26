@@ -23,13 +23,13 @@ const LESSON_LENGTH_S = 600;
 export function Explore() {
   const { state, dragged, writing, problem, blocked } = useExplore();
   const [checking, setChecking] = useState<string | null>(null);
-  useEffect(() => { void explore.open(); return explore.leave; }, []);
+  useEffect(() => { if (!explore.now.state) void explore.open(); return explore.leave; }, []);       // a question may have opened it already
 
   if (!state) {
     return (
       <Notice title={unitName(UNIT)}>
         {problem ? <p role="alert" className="problem">{problem}</p> : <p>Opening…</p>}
-        {blocked && <div className="actions"><button className="primary" onClick={() => void explore.pauseAndOpen()}>Pause it and explore</button></div>}
+        {blocked && <div className="actions"><button onClick={() => void explore.pauseAndOpen()}>Pause it and explore</button></div>}
       </Notice>
     );
   }
@@ -67,7 +67,9 @@ export function Explore() {
         <SegmentText key={last} segment={segment} scene={scene} current added={last > 0}>
           <div className="actions">
             {segment.follow_ups.map(({ label, request }) => <button key={label} onClick={() => press("explore", { request, strategy: null })}>{label}</button>)}
+            <button disabled={checking === ""} onClick={check}>Check what I've learned</button>
           </div>
+          {checking && <p role="alert" className="problem">{checking}</p>}
           {writing && (
             <div className="actions" role="status"><p>Writing an explanation… You can keep moving the graph.</p><button onClick={explore.cancel}>Cancel</button></div>
           )}
@@ -88,9 +90,7 @@ export function Explore() {
           {(scene.labels.curve || scene.labels.line) && <p className="quiet">Curve: {scene.labels.curve}. Line: {scene.labels.line}.</p>}
         </aside>
       </Page>
-      <Dock
-        right={<>{checking && <p role="alert" className="problem">{checking}</p>}
-          <button className="primary" disabled={checking === ""} onClick={check}>Check what I've learned</button></>} />
+      <Dock />
     </>
   );
 }

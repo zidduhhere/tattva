@@ -1,7 +1,7 @@
 """Requests that need no model. Every part must match exactly, or the whole request is left to the router."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from .registry import MAX_ACTIONS, Action, Plan, link, unit_names
 
@@ -55,6 +55,8 @@ _PATTERNS: list[tuple[str, str, Callable[[re.Match], dict]]] = [
     ("navigate_back", r"(?:go |take me )?(?:back|home)(?: to the home page| to home)?|go to the home page", lambda m: {}),
     ("request_hint", r"(?:give me |show me |i need |can i have )?(?:a|another|the next) hint|hint|i'm stuck|help me",
      lambda m: {}),
+    ("check_work", r"(?:check|mark)(?: (?:my|the) (?:work|working|answer)| it| this)?|is (?:it|this|that) right"
+                   r"|(?:i'm |i am |i have |i've )?(?:done|finished)", lambda m: {}),
     ("show_solution", r"(?:show|give|tell)(?: me)? (?:the |how to get the )?(?:solution|answer)|show me how (?:it's|it is) done",
      lambda m: {}),
     ("hide_component", rf"(?:hide|close|remove|take away) (?:{_GRAPH}|the (?P<explanation>explanation))",
@@ -98,9 +100,64 @@ def _exploring(text: str) -> Plan | None:
     return None
 
 
-def match_phrases(text: str, exploring: bool = False) -> Plan | None:
+# What a student says when starting: a topic, an exam and a time, in any order. Anything else in the request leaves it to a model.
+_MINUTES: list[tuple[str, Callable[[re.Match], int]]] = [
+    (r"(?:a )?quarter of an hour", lambda m: 15), (r"half an hour", lambda m: 30),
+    (r"an hour and a half", lambda m: 90), (r"an hour", lambda m: 60),
+    (r"(\d{1,3}) (?:minutes?|mins?)", lambda m: int(m[1])), (r"(\d) hours?", lambda m: 60 * int(m[1])),
+    (r"no (?:time )?limit|no rush|(?:plenty|lots) of time|as long as it takes|all day", lambda m: 0)]
+_TOPICS = [("factorisation", r"(?:solv(?:e|ing) )?(?:equations )?(?:by )?factor(?:[iy][sz](?:ing|e|ation)|ing|isation|ization|e)"),
+           ("discriminant", r"graphs(?: & roots)?|parabolas?|(?:the )?discriminant|kinds of roots")]
+_WHEN: list[tuple[str, Callable[[re.Match], str]]] = [
+    (r"today|tonight|this (?:morning|afternoon|evening)", lambda m: "today"), (r"tomorrow", lambda m: "tomorrow"),
+    (r"this week|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day", lambda m: "this_week"),
+    (r"in (\d{1,2}) days?", lambda m: "tomorrow" if m[1] == "1" else "this_week" if int(m[1]) <= 7 else "later"),
+    (r"next (?:week|month)|soon|in (?:a|\d) (?:weeks?|months?)", lambda m: "later")]
+_EXAM = r"(?:exam|test|quiz)(?: is| coming up| coming)?"
+_SMALL = set("i i've i'd have got get there's there is it's we my a an the some only just about around for with in to so because "
+             "please left now want like let's let me help do make it practise practice revise revision study learn try work on "
+             "math maths algebra quadratics unit".split())
+
+
+def _wish(text: str, available: Collection[str]) -> Plan | None:
+    said = re.sub(r"\bgraphs? and roots\b", "graphs & roots", _tidy(text))
+    said = re.sub(r"\s*(?:[,;.?!]|\band\b(?! a half)|\bbut\b)\s*", " ", said).strip()
+    topic = minutes = when = None
+    exam = False
+
+    def take(pattern: str) -> re.Match | None:
+        nonlocal said
+        if found := re.match(rf"(?:{pattern})(?=\s|$)", said):
+            said = said[found.end():].lstrip()
+        return found
+
+    while said:
+        if any(m := take(pattern) for pattern, _ in _MINUTES if minutes is None):
+            minutes = next(read(m) for pattern, read in _MINUTES if re.fullmatch(pattern, m[0]))
+        elif topic is None and any(m := take(pattern) for _, pattern in _TOPICS):
+            topic = next(name for name, pattern in _TOPICS if re.fullmatch(pattern, m[0]))
+        elif when is None and any(m := take(pattern) for pattern, _ in _WHEN):
+            when = next(read(m) for pattern, read in _WHEN if re.fullmatch(pattern, m[0]))
+        elif not exam and take(_EXAM):
+            exam = True
+        elif not take("|".join(map(re.escape, _SMALL))):
+            return None
+    if (when and not exam) or not (topic or exam or minutes is not None):
+        return None
+    if "start_lesson" in available:
+        return Plan("plan", [Action("a1", "start_lesson", {"topic": topic, "minutes": minutes, "exam": (when or "later") if exam else None})])
+    if "set_time" in available and minutes is not None and not topic:
+        return Plan("plan", [Action("a1", "set_time", {"minutes": minutes})])
+    return None
+
+
+def match_phrases(text: str, exploring: bool = False, available: Collection[str] = ()) -> Plan | None:
     if exploring and (plan := _exploring(text)):
         return plan
+    return _listed(text) or _wish(text, available)
+
+
+def _listed(text: str) -> Plan | None:
     parts = [part for part in re.split(r"\s*(?:[,;.?!]|\band then\b|\bthen\b|\band\b)\s*", _tidy(text)) if part]
     if not parts or len(parts) > MAX_ACTIONS:
         return None

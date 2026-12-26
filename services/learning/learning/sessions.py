@@ -70,6 +70,15 @@ class Sessions:
             raise NotNow("Finish this question first, or ask to see the solution.")
         return self.view(session_id)
 
+    def set_time(self, session_id: str, remaining_s: int | None) -> dict:
+        """The student said how long they have. The budget counts from the start of the lesson."""
+        session = self._current(session_id)
+        if session["status"] != "active":
+            raise NotNow("Open the lesson first, then change the time.")
+        budget = None if remaining_s is None else round(session["elapsed_s"] + remaining_s)
+        self.store.update("session", session_id, budget_s=budget, updated_at=self._now())
+        return self.view(session_id)
+
     def _advance(self, session: dict) -> None:
         attempts = self._attempts(session["id"])
         step = next_step(session["goal"], session["unit"], [_summary(a) for a in attempts],

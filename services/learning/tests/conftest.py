@@ -69,6 +69,9 @@ class Student:
             self.view = reply.json()
         return reply
 
+    def time(self, seconds):
+        return self.http.post(f"/api/learning/sessions/{self.view['session_id']}/time", json={"remaining_s": seconds})
+
     def attempt(self, action):
         reply = self.http.post(f"/api/learning/attempts/{self.view['attempt']['id']}/{action}")
         self.reload()

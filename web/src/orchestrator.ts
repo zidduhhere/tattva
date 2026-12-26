@@ -7,6 +7,9 @@ import { unitName } from "./words";
 export type Args = {
   resume_session: { when: "latest" | "yesterday" };
   open_unit: { unit: string };
+  start_lesson: { topic: Topic | null; minutes: number | null; exam: Exam | null };
+  set_time: { minutes: number };
+  check_work: object;
   next_activity: object;
   pause_session: object;
   navigate_back: object;
@@ -24,6 +27,8 @@ export type Args = {
   explore: { request: string | null; strategy: Strategy | null };
 };
 export type Strategy = "experience_first" | "problem_first" | "intuition_first" | "explanation_first";
+export type Topic = "factorisation" | "discriminant";
+export type Exam = "today" | "tomorrow" | "this_week" | "later";
 export type ToolName = keyof Args;
 export type Action = { [T in ToolName]: { id: string; tool: T; args: Args[T] } }[ToolName];
 
@@ -92,6 +97,9 @@ function label(action: Action): string {
   switch (action.tool) {
     case "resume_session": return "reopen a lesson";
     case "open_unit": return `open ${unitName(action.args.unit).toLowerCase()}`;
+    case "start_lesson": return "start a lesson";
+    case "set_time": return "change the time";
+    case "check_work": return "check your work";
     case "next_activity": return "go to the next question";
     case "pause_session": return "pause the lesson";
     case "navigate_back": return "go to the home page";
@@ -156,7 +164,7 @@ export class Commander {
     try {
       reply = await this.plan(text);
     } catch {
-      if (mine === this.newest) this.show({ busy: false, heard: text, message: "Requests aren't working right now. The buttons still work." });
+      if (mine === this.newest) this.show({ busy: false, heard: text, message: "Requests aren't working right now. You can still tap what is on the page." });
       return;
     }
     if (mine !== this.newest) return;

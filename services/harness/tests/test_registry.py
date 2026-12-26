@@ -106,6 +106,12 @@ def test_models_are_not_asked_for_ids_or_references():
     assert set(graph["properties"]["args"]["properties"]) == {"position"}
 
 
+def test_only_the_students_own_words_can_send_work():
+    assert [name for name, tool in TOOLS.items() if tool.phrase_only] == ["check_work"]
+    offered = [i["properties"]["tool"]["enum"][0] for i in plan_schema()["properties"]["actions"]["items"]["anyOf"]]
+    assert "check_work" not in offered and len(offered) == len(TOOLS) - 1
+
+
 def test_no_tool_can_submit_or_mark():
     assert not [name for name in TOOLS if any(word in name for word in ("submit", "mark", "estimate", "understood"))]
 

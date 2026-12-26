@@ -101,7 +101,7 @@ async def read_handwriting(image: UploadFile) -> dict:
 @app.post("/api/harness/plan")
 async def plan(request: Request) -> dict:
     started = time.perf_counter()
-    matched = match_phrases(request.text, "explore" in request.context.available_tools)
+    matched = match_phrases(request.text, "explore" in request.context.available_tools, request.context.available_tools)
     step = {"by": "phrase", "ms": round((time.perf_counter() - started) * 1000), "result": "matched" if matched else "no match"}
     if matched is None:
         routed = await route(request.text, request.context.model_dump(), providers())

@@ -1,7 +1,7 @@
 /** Types and calls for the learning service. One function per route. */
 
 import type { Controls } from "./maths";
-import type { PlanReply, Strategy } from "./orchestrator";
+import type { Exam, PlanReply, Strategy, Topic } from "./orchestrator";
 import type { Event, Reply, Scene } from "./segment";
 
 export type Goal = "quick_revision" | "doubt_resolution";
@@ -112,6 +112,9 @@ const post = <T,>(path: string, body?: unknown) => request<T>("POST", BASE + pat
 const get = <T,>(path: string) => request<T>("GET", BASE + path);
 
 export type Start = { learner_id: string; goal: Goal; path?: string; unit?: string; budget_s: number | null; after_exploring?: true };
+/** What the student has said so far. Minutes of 0 means there is no limit. */
+export type Wish = { topic: Topic | null; minutes: number | null; exam: Exam | null };
+export type PageText = { title: string; lines: string[]; says: string[]; scene: Scene | null };
 export type SegmentAsk = {
   learner_id: string; unit: string; strategy: Strategy; request: string | null; scene: Scene | null; recent: Event[];
 };
@@ -133,6 +136,8 @@ export const api = {
   transcribe,
   read,
   plan: (text: string, context: PlanContext) => request<PlanReply>("POST", "/api/harness/plan", { text, context }),
+  page: (body: Wish & { unfinished: { unit: string; when: string } | null }) => request<PageText>("POST", "/api/composer/page", body),
+  setTime: (id: string, remaining_s: number | null) => post<SessionView>(`/sessions/${id}/time`, { remaining_s }),
   segment: (body: SegmentAsk, signal: AbortSignal) => request<Reply>("POST", "/api/composer/segments", body, signal),
   graphOpened: (attempt: string) => post<void>(`/attempts/${attempt}/graph-opened`),
 };

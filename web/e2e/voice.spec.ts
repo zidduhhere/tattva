@@ -46,8 +46,8 @@ test("a spoken request is shown, carried out and answered aloud", async ({ baseU
 test("escape drops the recording and nothing is sent", async ({ baseURL }) => {
   await withMicrophone(baseURL!, async (page) => {
     let sent = 0;
-    page.on("request", (r) => { if (r.url().includes("/api/harness/")) sent += 1; });
     await startRevision(page);
+    page.on("request", (r) => { if (r.url().includes("/api/harness/")) sent += 1; });
     await page.getByRole("button", { name: "Talk" }).click();
     await expect(page.getByRole("button", { name: "Stop and send" })).toBeVisible();
     await page.keyboard.press("Escape");

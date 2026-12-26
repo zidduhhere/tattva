@@ -158,3 +158,16 @@ def test_explore_is_offered_only_while_exploring():
 
     assert offered([t for t in TOOLS if t != "explore"]) == (False, False)
     assert offered(list(TOOLS)) == (True, True)
+
+
+@pytest.mark.parametrize("before", [[], [{"tool": "open_unit", "args": {"unit": "root_solving"}}]])
+def test_a_model_cannot_send_work_to_be_marked(before):
+    routed = go(Fake({"outcome": "plan", "actions": [*before, {"tool": "check_work", "args": {}}]}))
+    assert (routed.plan.outcome, routed.tried[0]["result"][:7]) == ("unsupported", "invalid")
+
+
+def test_a_lesson_is_only_offered_where_one_can_start():
+    offered = lambda *tools: router._offered({"available_tools": list(tools)})
+    assert "start_lesson" in offered("start_lesson", "open_unit") and "set_time" not in offered("start_lesson")
+    assert "start_lesson" not in offered("set_time") and "set_time" in offered("set_time")
+    assert "check_work" not in offered(*TOOLS)

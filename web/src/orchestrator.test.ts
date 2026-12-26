@@ -137,5 +137,5 @@ test("offers examples when nothing was understood, and says when the harness is 
   expect(last().examples!.length).toBeGreaterThan(1);
   plan.mockRejectedValueOnce(new ApiError(0, "Tattva can't be reached."));
   await command.ask("undo");
-  expect(last().message).toContain("The buttons still work");
+  expect(last().message).toContain("You can still tap");
 });

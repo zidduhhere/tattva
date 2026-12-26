@@ -12,6 +12,10 @@ def _folder() -> Path:
     return Path(root) / "quadratics"
 
 
+def unit_names() -> set[str]:
+    return {path.stem for path in (_folder() / "units").glob("*.yaml")}
+
+
 def load_unit(name: str) -> dict:
     path = _folder() / "units" / f"{name}.yaml"
     unit = yaml.safe_load(path.read_text())
