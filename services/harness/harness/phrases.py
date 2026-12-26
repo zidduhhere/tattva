@@ -11,6 +11,13 @@ _TENS = dict(zip("twenty thirty forty fifty".split(), (20, 30, 40, 50)))
 _WORDS = {word: n for n, word in enumerate(_ONES)} | _TENS
 _COMPOUND = re.compile(rf"\b({'|'.join(_TENS)})[ -]({'|'.join(_ONES[1:10])})\b")
 
+
+def numbers_in(text: str) -> set[int]:
+    """Every number in some text, as digits or words, without its sign."""
+    said = _COMPOUND.sub(lambda m: str(_TENS[m[1]] + _WORDS[m[2]]), text.lower())
+    return {int(n) if n.isdigit() else _WORDS[n] for n in re.findall(rf"\d+|\b(?:{'|'.join(_WORDS)})\b", said)}
+
+
 _FILLER = re.compile(r"^(?:(?:please|can you|could you|would you|will you|now|ok|okay|hey|tattva|i want to|i want you to"
                      r"|i'd like to|let's|just)\s+)+")
 _ALIASES = {"discriminant": "discriminant_value", "nature of roots": "root_nature"}
@@ -168,22 +175,11 @@ def _answer(text: str, available: Collection[str]) -> Plan | None:
     return None
 
 
-def match_phrases(text: str, exploring: bool = False, available: Collection[str] = ()) -> Plan | None:
+def match_phrases(text: str, exploring: bool = False, available: Collection[str] = (), answering: bool = False) -> Plan | None:
     if exploring and (plan := _exploring(text)):
         return plan
-    return _answer(text, available) or _listed(text) or _wish(text, available)
+    return (None if answering else _answer(text, available)) or _listed(text) or _wish(text, available)
 
-
-_BEFORE = ("start_lesson", "explore")
-_DURING = ("start_lesson", "set_time")
-
-
-def known(text: str) -> bool:
-    """Whether the words are a complete request somewhere in the app, wherever the student is now.
-
-    A question to explore is passed on in the student's own words, so its wording has to be right: that one is not known."""
-    plans = [match_phrases(text, "explore" in place, place) for place in (_BEFORE, _DURING)]
-    return any(plan and all(action.tool != "explore" for action in plan.actions) for plan in plans)
 
 
 def _listed(text: str) -> Plan | None:

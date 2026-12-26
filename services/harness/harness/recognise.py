@@ -1,4 +1,4 @@
-"""Speech to text on this laptop, as it is said. Whisper is better with unusual sentences, but cannot listen live."""
+"""Speech to text on this laptop, as it is said."""
 
 import os
 from functools import cache

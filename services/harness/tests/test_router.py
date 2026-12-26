@@ -1,6 +1,5 @@
 import asyncio
 import json
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -94,11 +93,23 @@ def test_a_model_may_say_it_is_not_possible():
     assert (routed.plan.outcome, cloud.calls) == ("unsupported", 0)
 
 
-def test_only_the_local_model_without_a_key(monkeypatch):
+def test_groq_holds_the_conversation_and_the_local_model_only_stands_in_without_a_key(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    assert [(p.name, p.timeout_s) for p in router.providers()] == [("local", 8)]     # nothing to move on to, so wait longer
+    assert [(p.name, p.timeout_s) for p in router.providers()] == [("local", 8)]
     monkeypatch.setenv("GROQ_API_KEY", "test")
-    assert [(p.name, p.timeout_s) for p in router.providers()] == [("local", 3), ("cloud_small", 3), ("cloud_large", 6)]
+    assert [(p.name, p.timeout_s) for p in router.providers()] == [("cloud_large", 6), ("cloud_small", 4)]
+
+
+def test_running_out_of_requests_is_told_apart_from_not_understanding():
+    assert go(Fake(RateLimited()), Fake(RateLimited())).busy is True
+    assert go(Fake(RateLimited()), Fake({"outcome": "unsure", "actions": []})).busy is False
+    assert go().busy is False
+
+
+def test_nothing_the_student_said_is_logged(caplog):
+    caplog.set_level("INFO")
+    go(Fake(HINT), text="my secret words")
+    assert "local" in caplog.text and "secret" not in caplog.text
 
 
 def test_the_order_is_a_setting(monkeypatch):
@@ -172,32 +183,3 @@ def test_a_lesson_is_only_offered_where_one_can_start():
     assert "start_lesson" in offered("start_lesson", "open_unit") and "set_time" not in offered("start_lesson")
     assert "start_lesson" not in offered("set_time") and "set_time" in offered("set_time")
     assert "check_work" not in offered(*TOOLS)
-
-
-def test_the_cloud_is_asked_for_json_without_the_long_schema(monkeypatch):
-    """Groq refuses the schema of a tool without arguments, and a schema costs more than the request itself."""
-    asked = {}
-
-    class Fake:
-        def __init__(self, **_):
-            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_):
-            return None
-
-        async def create(self, **request):
-            asked.update(request)
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"outcome": "unsure", "actions": []}'))])
-
-    monkeypatch.setattr(router, "AsyncGroq", Fake)
-    assert asyncio.run(router.groq("m")("hm", CONTEXT, plan_schema())) == {"outcome": "unsure", "actions": []}
-    assert asked["response_format"] == {"type": "json_object"}
-    assert "JSON" in asked["messages"][0]["content"]
-
-
-def test_in_a_lesson_only_the_students_own_words_start_another(monkeypatch):
-    offered = router._offered({"available_tools": ["set_time", "start_lesson", "undo"]})
-    assert "set_time" in offered and "start_lesson" not in offered

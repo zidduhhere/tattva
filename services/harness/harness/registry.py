@@ -216,6 +216,17 @@ def plan_schema(tools: Collection[str] | None = None) -> dict:
                    "actions": {"type": "array", "items": {"anyOf": actions}}})
 
 
+def tool_specs(names: Collection[str]) -> list[dict]:
+    """The same tools in the form Groq takes for tool calls. Optional arguments may be left out."""
+    specs = []
+    for action in plan_schema(names)["properties"]["actions"]["items"]["anyOf"]:
+        name, given = action["properties"]["tool"]["enum"][0], action["properties"]["args"]["properties"]
+        specs.append({"type": "function", "function": {"name": name, "description": TOOLS[name].says, "parameters": {
+            "type": "object", "properties": {key: arg["anyOf"][0] if "anyOf" in arg else arg for key, arg in given.items()},
+            "required": [key for key, arg in given.items() if "anyOf" not in arg]}}})
+    return specs
+
+
 def export() -> dict:
     """The list the browser's handlers are tested against. Unit names are left out: they live in the content."""
     return {name: {"says": tool.says, "gives": tool.gives or None, "args": {

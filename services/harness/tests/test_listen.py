@@ -1,3 +1,4 @@
+import asyncio
 import json
 import shutil
 import subprocess
@@ -8,9 +9,8 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from harness import listen, main
-from harness.audio import RATE, Span, seconds
+from harness.audio import RATE, seconds
 from harness.listen import Turns
-from harness.transcribe import SpeechUnavailable
 
 SAMPLES = Path(__file__).parent / "samples"
 FRAME = 2048
@@ -45,14 +45,15 @@ def play(turns, pcm):
 
 
 def names(events):
-    return [event.name for event in events if event.name != "sound"]
+    return [event.name for event in events if event.name not in ("sound", "paused")]
 
 
 def test_a_turn_starts_with_speech_and_ends_with_quiet():
-    events = play(Turns(Detector()), quiet(1) + loud(1) + quiet(0.5) + loud(1) + quiet(1))
+    events = play(Turns(Detector()), quiet(1) + loud(1) + quiet(0.45) + loud(1) + quiet(1))
     assert names(events) == ["started", "ended"]                     # the short pause does not end it
-    assert 2.6 < seconds(events[-1].pcm) < 3.8                        # a little before and after is kept
-    live = b"".join(e.pcm for e in events if e.name in ("started", "sound"))
+    assert [event.name for event in events].count("paused") == 2      # but each pause is noticed
+    assert 2.6 < seconds(events[-1].pcm) < 3.6                        # a little before and after is kept
+    live = b"".join(e.pcm for e in events if e.name in ("started", "sound", "paused"))
     assert events[-1].pcm.startswith(live) and len(events[-1].pcm) - len(live) == 1024      # all but the last quiet frame
 
 
@@ -78,6 +79,21 @@ def test_dropping_forgets_what_was_heard():
     assert names(play(turns, quiet(2))) == []
 
 
+def test_more_patience_keeps_a_turn_open():
+    turns = Turns(Detector())
+    play(turns, loud(1) + quiet(0.4))
+    turns.patience_s = 1.5
+    assert names(play(turns, quiet(0.9))) == []
+    assert names(play(turns, quiet(0.6))) == ["ended"]
+
+
+@pytest.mark.parametrize("words, waits", [
+    ("I think it's", True), ("so the first number is", True), ("because", True), ("I found two and", True), ("um", True),
+    ("give me a hint", False), ("what is a quadratic equation?", False), ("is the answer two and three", False), ("undo", False)])
+def test_a_sentence_that_is_not_finished_is_waited_for(words, waits):
+    assert listen.unfinished(words) is waits
+
+
 @needs_ffmpeg
 def test_the_real_detector_finds_the_turns_in_a_recording():
     assert "ended" in names(play(Turns(), sample("command") + quiet(1)))
@@ -85,90 +101,116 @@ def test_the_real_detector_finds_the_turns_in_a_recording():
 
 
 class Draft:
-    """Stands in for the model on the laptop: `script` holds the words after each piece of sound, then the last ones."""
+    """Stands in for the speech model. Each stretch of speech between pauses gets the next words of `script`."""
     script: list[str] = []
 
     def __init__(self):
-        self.left = list(self.script)
+        self.words = ""
 
-    def feed(self, _pcm):
-        return self.left.pop(0) if len(self.left) > 1 else (self.left[0] if self.left else "")
+    def feed(self, pcm):
+        if any(pcm) and not self.words and Draft.script:
+            self.words = Draft.script.pop(0)
+        return self.words
 
     def finish(self):
-        return self.left[-1] if self.left else ""
+        return self.words
+
+
+SCREEN = {"attempt_id": "att-1", "learner_id": "guest-1", "unit": "root_solving", "phase": "attempting", "selection": None,
+          "components": [], "available_tools": ["request_hint"], "shown": [], "recent": []}
+ONE = quiet(0.5) + loud(1) + quiet(1)
 
 
 @pytest.fixture
-def heard(monkeypatch):
-    """Play sound into a conversation and collect what comes back."""
-    calls = []
+def talk(monkeypatch):
+    """Play sound into a conversation. Returns what came back, and what was asked of the tutor."""
+    def run(*script, pcm=ONE, turns=1, screen=SCREEN, slow_s=0.0, before=None, error=None):
+        asked = []
 
-    def run(script, whisper=None, pcm=quiet(0.5) + loud(1) + quiet(1), expect=1, before=None):
-        async def cloud(sound):
-            calls.append(seconds(sound))
-            if isinstance(whisper, Exception):
-                raise whisper
-            return whisper, []
+        async def answer(text, context, progress=None):
+            asked.append((text, context.unit))
+            await asyncio.sleep(slow_s)
+            if error:
+                raise error
+            return {"outcome": "talk", "says": f"about {text}"}
 
-        monkeypatch.setattr(Draft, "script", script)
+        monkeypatch.setattr(Draft, "script", list(script))
         monkeypatch.setattr(listen, "Draft", Draft)
         monkeypatch.setattr(listen, "detector", Detector)
-        monkeypatch.setattr(listen, "whisper", cloud)
-        monkeypatch.setattr(listen, "find_speech", lambda sound: [Span(0.3, seconds(sound) - 0.8)])     # `loud` is not a voice
+        monkeypatch.setattr(listen, "answer", answer)
+        monkeypatch.setattr(listen, "fetch_progress", no_progress)
+        monkeypatch.setattr(listen, "SCREEN_S", 0.2)
         got = []
         with TestClient(main.app).websocket_connect("/api/harness/listen", headers={"origin": "http://testserver"}) as socket:
             if before:
                 before(socket)
             for at in range(0, len(pcm), FRAME):
                 socket.send_bytes(pcm[at:at + FRAME])
-            while sum(m["type"] in ("said", "nothing") for m in got) < expect:
+                if screen and at // FRAME % 8 == 7:
+                    socket.send_text(json.dumps({"screen": screen}))
+            while sum(m["type"] in ("said", "nothing") for m in got) < turns:
                 got.append(json.loads(socket.receive_text()))
-        return got, calls
+        return got, asked
     return run
 
 
-def test_words_appear_while_talking_and_a_known_phrase_stays_on_the_laptop(heard):
-    got, calls = heard(["", "give", "give me a", "give me a hint"], whisper="unused")
-    assert [m["text"] for m in got if m["type"] == "words"] == ["give", "give me a", "give me a hint"]
-    assert got[-1] == {"type": "said", "text": "give me a hint", "by": "laptop"}
-    assert calls == []
+async def no_progress(_learner):
+    return None
 
 
-@pytest.mark.parametrize("text", ["yes", "Practise solving by factorizing", "I have an exam tomorrow and twenty minutes", "check my work"])
-def test_what_can_be_said_before_or_in_a_lesson_needs_no_cloud(heard, text):
-    got, calls = heard([text], whisper="unused")
-    assert (got[-1]["text"], got[-1]["by"], calls) == (text, "laptop", [])
+def test_words_come_back_while_talking_and_the_answer_comes_with_the_last_ones(talk):
+    got, asked = talk("why two brackets")
+    assert [m["type"] for m in got] == ["started", "words", "said"]
+    assert got[-1] == {"type": "said", "text": "why two brackets", "reply": {"outcome": "talk", "says": "about why two brackets", "attempt_id": "att-1"}}
+    assert asked == [("why two brackets", "root_solving")]        # one call for one turn
 
 
-def test_an_unfamiliar_sentence_is_heard_again_by_whisper(heard):
-    got, calls = heard(["what happens if the bee is bigger"], whisper="What happens if the b is bigger?")
-    assert got[-1] == {"type": "said", "text": "What happens if the b is bigger?", "by": "whisper"}
-    assert len(calls) == 1
+def test_the_answer_is_begun_in_the_pause_before_the_turn_is_over(talk):
+    turn = quiet(0.5) + loud(1) + quiet(0.45)
+    _, asked = talk("why two brackets", "hello", pcm=turn + quiet(0.4) + ONE, turns=2)
+    assert [text for text, _ in asked] == ["why two brackets", "hello"]
 
 
-@pytest.mark.parametrize("whisper", [SpeechUnavailable(), ""])
-def test_without_whisper_the_laptops_words_are_used(heard, whisper):
-    got, _ = heard(["what happens if the bee is bigger"], whisper=whisper)
-    assert got[-1] == {"type": "said", "text": "what happens if the bee is bigger", "by": "laptop"}
+def test_carrying_on_after_a_pause_throws_the_early_answer_away(talk):
+    got, asked = talk("why two brackets", "in this one", pcm=quiet(0.5) + loud(1) + quiet(0.45) + loud(1) + quiet(1))
+    assert [m["text"] for m in got if m["type"] == "said"] == ["why two brackets in this one"]
+    assert got[-1]["reply"]["says"] == "about why two brackets in this one"
+    assert asked[-1][0] == "why two brackets in this one"
 
 
-def test_a_noise_without_words_never_reaches_whisper(heard):
-    got, calls = heard([""], whisper="Thank you.")
-    assert got == [{"type": "nothing"}] and calls == []
+def test_nothing_is_asked_while_a_sentence_is_unfinished(talk):
+    got, asked = talk("I think it's", "minus five", pcm=quiet(0.5) + loud(1) + quiet(1) + loud(1) + quiet(1))
+    assert [text for text, _ in asked] == ["I think it's minus five"] == [got[-1]["text"]]
 
 
-def test_the_conversation_goes_on_after_a_turn(heard):
-    one = quiet(0.3) + loud(1) + quiet(1)
-    got, _ = heard(["undo"], pcm=one + one + one, expect=3)
-    assert [m["text"] for m in got if m["type"] == "said"] == ["undo"] * 3
+def test_a_noise_without_words_asks_nobody(talk):
+    got, asked = talk()
+    assert got[-1] == {"type": "nothing"} and asked == []
 
 
-def test_a_dropped_turn_is_never_said(heard):
+@pytest.mark.parametrize("change", [{"screen": None}, {"error": RuntimeError("a surprise")}])
+def test_without_an_answer_the_words_still_arrive(talk, change):
+    got, _ = talk("hello", **change)
+    assert got[-1] == {"type": "said", "text": "hello", "reply": None}
+
+
+def test_the_conversation_goes_on_after_a_turn(talk):
+    got, _ = talk("undo", "redo", "undo", pcm=ONE * 3, turns=3)
+    assert [m["text"] for m in got if m["type"] == "said"] == ["undo", "redo", "undo"]
+
+
+def test_a_dropped_turn_is_never_said(talk):
     def start_and_drop(socket):
         socket.send_bytes(loud(0.06) * 8)
         socket.send_text("drop")
-    got, _ = heard(["undo"], before=start_and_drop)
-    assert sum(m["type"] == "said" for m in got) == 1
+    got, _ = talk("one", "two", before=start_and_drop)
+    assert [m["text"] for m in got if m["type"] == "said"] == ["two"]
+
+
+@pytest.mark.parametrize("note", ["{", "[]", "hello", '{"screen": {"name": "Arjun"}}', '{"screen": 3}'])
+def test_a_note_that_makes_no_sense_changes_nothing(talk, note):
+    got, _ = talk("hello", before=lambda socket: socket.send_text(note))
+    assert got[-1]["reply"] is not None
 
 
 @pytest.mark.parametrize("origin", ["http://elsewhere.example", "null", ""])

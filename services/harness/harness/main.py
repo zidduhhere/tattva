@@ -1,4 +1,4 @@
-"""Turns speech and handwriting into words, and a request into a checked plan. It never marks working and never runs an action."""
+"""Turns speech and handwriting into words, and a request into a checked plan or something to say. It never marks working and never runs an action."""
 
 import asyncio
 import logging
@@ -7,13 +7,12 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, UploadFile
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from . import reading, recognise
 from .listen import converse
-from .phrases import match_phrases
-from .registry import InvalidPlan, validate
-from .router import providers, route, warm_up, write, writers
+from .router import warm_up, write, writers
+from .talk import LONGEST, Closed, Context, answer
 
 log = logging.getLogger("uvicorn.error")
 
@@ -35,26 +34,8 @@ async def _load_speech() -> None:
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
-class Closed(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class Component(Closed):
-    id: str = Field(max_length=60)
-    type: str = Field(max_length=30)
-
-
-class Context(Closed):
-    attempt_id: str | None = Field(max_length=60)
-    unit: str | None = Field(max_length=60)
-    phase: str | None = Field(max_length=20)
-    selection: Component | None
-    components: list[Component] = Field(max_length=20)
-    available_tools: list[str] = Field(max_length=40)
-
-
 class Request(Closed):
-    text: str = Field(max_length=300)
+    text: str = Field(max_length=LONGEST)
     context: Context
 
 
@@ -87,19 +68,7 @@ async def read_handwriting(image: UploadFile) -> dict:
 
 @app.post("/api/harness/plan")
 async def plan(request: Request) -> dict:
-    started = time.perf_counter()
-    matched = match_phrases(request.text, "explore" in request.context.available_tools, request.context.available_tools)
-    step = {"by": "phrase", "ms": round((time.perf_counter() - started) * 1000), "result": "matched" if matched else "no match"}
-    if matched is None:
-        routed = await route(request.text, request.context.model_dump(), providers())
-        reason = None if routed.plan.outcome == "plan" else "not_understood"
-        return _reply(routed.plan.outcome, routed.understood_by, [step, *routed.tried],
-                      actions=routed.plan.as_dict()["actions"], reason=reason)
-    try:
-        checked = validate(matched.as_dict(), request.context.available_tools)
-    except InvalidPlan:
-        return _reply("unsupported", "phrase", [step], reason="not_available")
-    return _reply("plan", "phrase", [step], actions=checked.as_dict()["actions"])
+    return await answer(request.text, request.context)
 
 
 class InferBody(Closed):
@@ -122,7 +91,3 @@ async def infer(body: InferBody) -> dict:
         raise HTTPException(503, {"calls": written.calls})
     return {"reply": written.reply, "model": written.model, "calls": written.calls,
             "ms": round((time.perf_counter() - started) * 1000)}
-
-
-def _reply(outcome: str, understood_by: str, tried: list[dict], actions: list[dict] = [], reason: str | None = None) -> dict:
-    return {"outcome": outcome, "reason": reason, "actions": actions, "understood_by": understood_by, "tried": tried}

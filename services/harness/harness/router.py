@@ -1,7 +1,8 @@
-"""Asks models for a plan, cheapest first. Every reply is checked; a bad one moves on to the next model."""
+"""Asks models in turn for something to do or say. Every reply is checked; a bad one moves on to the next model."""
 
 import asyncio
 import json
+import logging
 import os
 import time
 from collections.abc import Awaitable, Callable
@@ -11,7 +12,9 @@ import httpx
 from groq import APIStatusError, AsyncGroq, GroqError, RateLimitError
 
 from .registry import TOOLS, InvalidPlan, Plan, complete, plan_schema, unit_names, validate
+from .tutor import careful, tutor
 
+log = logging.getLogger("uvicorn.error")
 MAX_CALLS = 3
 TOTAL_S = 12.0
 
@@ -38,6 +41,9 @@ class RoutedPlan:
     plan: Plan
     understood_by: str
     tried: list[dict]
+    says: str = ""
+    helps: bool = False
+    busy: bool = False      # no model had a request left
 
 
 async def route(text: str, context: dict, providers: list[Provider]) -> RoutedPlan:
@@ -50,11 +56,15 @@ async def route(text: str, context: dict, providers: list[Provider]) -> RoutedPl
         if left <= 0:
             break
         began = time.perf_counter()
-        plan = None
+        plan = spoken = None
         try:
             raw = await asyncio.wait_for(provider.ask(text, context, schema), min(provider.timeout_s, left))
-            plan = validate(complete(raw), context["available_tools"], by_model=True)
-            result = "matched" if plan.outcome == "plan" else plan.outcome
+            if isinstance(raw, dict) and raw.get("outcome") == "talk":
+                spoken = careful(str(raw.get("says", "")), text, context)
+                if not spoken.says:
+                    raise InvalidPlan("nothing to say")
+            plan = Plan("talk", []) if spoken else validate(complete(raw), context["available_tools"], by_model=True)
+            result = "matched" if plan.outcome == "plan" else "talked, with something left out" if spoken and spoken.changed else plan.outcome
         except TimeoutError:
             result = "too slow"
         except RateLimited:
@@ -64,24 +74,27 @@ async def route(text: str, context: dict, providers: list[Provider]) -> RoutedPl
         except Exception:       # whatever went wrong with one model, the next may still work
             result = "unavailable"
         tried.append({"by": provider.name, "ms": round((time.perf_counter() - began) * 1000), "result": result})
+        log.info("%s: %s in %s ms", provider.name, result, tried[-1]["ms"])        # never the student's words
+        if spoken and plan:
+            return RoutedPlan(plan, provider.name, tried, spoken.says, spoken.helps)
         if plan and plan.outcome != "unsure":
             return RoutedPlan(plan, provider.name if plan.outcome == "plan" else "none", tried)
-    return RoutedPlan(Plan("unsupported", []), "none", tried)
+    busy = bool(tried) and all(step["result"] == "rate limited" for step in tried)
+    return RoutedPlan(Plan("unsupported", []), "none", tried, busy=busy)
 
 
 def providers() -> list[Provider]:
     """Order, models and time limits are settings."""
     setting = os.environ.get
     cloud = bool(setting("GROQ_API_KEY"))
-    patience = setting("LOCAL_TIMEOUT_S") or ("3" if cloud else "8")      # alone, it has nothing to hand over to
     known = {
-        "local": lambda: Provider("local", float(patience), ollama(local_model())),
-        "cloud_small": lambda: Provider("cloud_small", float(setting("CLOUD_SMALL_TIMEOUT_S", "3")),
-                                        groq(setting("CLOUD_SMALL_MODEL", "openai/gpt-oss-20b"))),
+        "local": lambda: Provider("local", float(setting("LOCAL_TIMEOUT_S", "8")), ollama(local_model())),
+        "cloud_small": lambda: Provider("cloud_small", float(setting("CLOUD_SMALL_TIMEOUT_S", "4")),
+                                        tutor(setting("CLOUD_SMALL_MODEL", "openai/gpt-oss-20b"))),
         "cloud_large": lambda: Provider("cloud_large", float(setting("CLOUD_LARGE_TIMEOUT_S", "6")),
-                                        groq(setting("CLOUD_LARGE_MODEL", "openai/gpt-oss-120b"))),
+                                        tutor(setting("CLOUD_LARGE_MODEL", "openai/gpt-oss-120b"))),
     }
-    order = setting("ROUTER_ORDER", "local,cloud_small,cloud_large").split(",")
+    order = (setting("ROUTER_ORDER") or ("cloud_large,cloud_small" if cloud else "local")).split(",")
     return [known[name]() for name in order if name == "local" or cloud]
 
 
@@ -96,15 +109,6 @@ def _ollama_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.A
 def ollama(model: str, transport: httpx.AsyncBaseTransport | None = None) -> Ask:
     async def ask(text: str, context: dict, schema: dict) -> object:
         return await _ask_ollama(model, messages(text, context), schema, 400, 0, transport)
-    return ask
-
-
-def groq(model: str) -> Ask:
-    async def ask(text: str, context: dict, schema: dict) -> object:
-        # No schema: it costs more than the request, and Groq refuses tools without arguments. `validate` checks every plan.
-        rules, request = messages(text, context)
-        rules = {**rules, "content": rules["content"] + "\nAnswer with JSON only, in the shape of the examples."}
-        return await _ask_groq(model, [rules, request], None, "plan", 0)
     return ask
 
 
@@ -124,13 +128,12 @@ async def _ask_ollama(model: str, chat: list[dict], schema: dict, most: int, tem
     return json.loads(reply.json()["message"]["content"])
 
 
-async def _ask_groq(model: str, chat: list[dict], schema: dict | None, name: str, temperature: float) -> object:
+async def _ask_groq(model: str, chat: list[dict], schema: dict, name: str, temperature: float) -> object:
     try:
         async with AsyncGroq(max_retries=0) as client:      # a 429 must move on at once
             reply = await client.chat.completions.create(
                 model=model, messages=chat, temperature=temperature, reasoning_effort="low",
-                response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}}
-                if schema else {"type": "json_object"})
+                response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}})
     except RateLimitError as error:
         raise RateLimited from error
     except APIStatusError as error:
@@ -191,7 +194,9 @@ async def write(chat: list[dict], schema: dict, writers: list[Writer], max_calls
 
 
 async def warm_up() -> None:
-    """Load the local model, so the first request of a lesson is not the slow one."""
+    """Load the local model, if it is used, so the first request of a lesson is not the slow one."""
+    if all(provider.name != "local" for provider in providers()):
+        return
     try:
         await ollama(local_model())("undo", {"available_tools": list(TOOLS)}, plan_schema())
     except Exception:
