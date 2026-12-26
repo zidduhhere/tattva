@@ -693,3 +693,13 @@ Design and reasons: `docs/decisions/0001-live-voice.md`. It replaces the recordi
 - `services/harness/harness/recognise.py`: `Draft`, the speech model on the laptop.
 - `web/src/live.ts`: `start()`, `end()`, `mute(muted)`, `useLive()`. `web/public/microphone.js` cuts the sound into 64 ms pieces.
 - Tests: `test_listen.py`, `live.test.ts`, `voice.spec.ts`.
+
+### Task 28: One call for a spoken conversation
+
+Design and reasons: `docs/decisions/0002-one-call-conversation.md`. It replaces Whisper in Task 27 and the model order in Task 9.
+
+- `services/harness/harness/tutor.py`: `tutor(model)` asks for words or tool calls, `careful(says, text, context)` checks what may be said.
+- `services/harness/harness/talk.py`: `answer(text, context, progress)`, used by `/api/harness/plan` and the live connection.
+- `services/harness/harness/listen.py`: `Conversation` begins the answer in the first pause. `POST /internal/progress` in `learning` tells it what the student can do.
+- `web/src/screen.ts`: what the harness is told about the page, and the last exchanges.
+- Tests: `test_tutor.py`, `test_listen.py`, `test_api.py`, `orchestrator.test.ts`, `voice.spec.ts`.

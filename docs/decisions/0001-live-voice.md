@@ -1,6 +1,6 @@
 # ADR-0001: A live voice conversation
 
-**Status:** Accepted
+**Status:** Accepted. Whisper and the 0.8 s pause were replaced by [ADR-0002](0002-one-call-conversation.md).
 **Date:** 26 December 2026
 **Deciders:** the project owner asked for streamed voice with a mute button; the choices below were made while building it
 
