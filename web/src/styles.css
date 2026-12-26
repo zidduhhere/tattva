@@ -169,3 +169,6 @@ body { padding-bottom: 13rem; }
   .mark { animation: pen .25s ease-out both; }
   @keyframes pen { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 }
+.command .talk { background: #fff; color: var(--ink); border-color: #fff; }
+.command .talk:hover:not(:disabled) { background: #e8eff8; }
+.command .talk.is-live { background: var(--pen); color: #fff; border-color: #fff; }

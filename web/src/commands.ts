@@ -1,9 +1,10 @@
 /** Joins the command bar and the buttons to the handlers. */
 import { useSyncExternalStore } from "react";
-import { type PlanContext, api } from "./api";
+import { ApiError, type PlanContext, api } from "./api";
 import { handlers } from "./handlers";
 import { lesson } from "./lesson";
 import { type Args, Commander, QUIET, type Report, type ToolName } from "./orchestrator";
+import { canSpeak, speak } from "./voice";
 
 const ANYWHERE: ToolName[] = ["resume_session", "open_unit", "navigate_back", "stop_speaking"];
 
@@ -28,6 +29,31 @@ const show = (next: Report) => {
 
 export const command = new Commander(
   (text) => api.plan(text, context()), handlers, () => lesson.state.view?.attempt?.id ?? null, show);
+/** Tell the student something that did not come from a request. */
+export const announce = (message: string) => show({ ...QUIET, message });
+
+const NOT_HEARD: Record<string, string> = {
+  no_speech: "I didn't hear anything. Try again, a little closer to the microphone.",
+  bad_audio: "That recording couldn't be read. Try again, or type it.",
+  too_long: "That was over a minute. Try a shorter request.",
+  speech_unavailable: "Speech isn't working right now, so please type instead.",
+};
+
+/** A spoken request is answered aloud as well as on screen. */
+export async function hear(sound: Blob) {
+  show({ ...QUIET, busy: true });
+  let text: string;
+  try {
+    text = await api.transcribe(sound);
+  } catch (error) {
+    return announce(NOT_HEARD[(error as ApiError).message] ?? NOT_HEARD.speech_unavailable!);
+  }
+  if (!text) return announce(NOT_HEARD.no_speech!);
+  await command.ask(text);
+  const answer = [report.message, report.question?.text].filter(Boolean).join(" ");
+  if (answer && canSpeak()) speak(answer);
+}
+
 export const press = <T extends ToolName>(tool: T, args: Args[T]) => void command.press(tool, args);
 export const useReport = () => useSyncExternalStore(
   (listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => report);

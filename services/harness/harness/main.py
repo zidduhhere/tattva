@@ -1,12 +1,18 @@
-"""Turns a request into a checked plan. It never sees the student's working and never runs an action."""
+"""Turns speech into words, and a request into a checked plan. It never sees the student's working and never runs an action."""
 
+import asyncio
 import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
+from .audio import MAX_SECONDS, BadAudio, chunk, decode, find_speech, seconds
 from .phrases import match_phrases
 from .registry import InvalidPlan, validate
+from .transcribe import SpeechUnavailable, join, transcribe
+
+MAX_BYTES = 5_000_000
+whisper = transcribe        # replaced in tests
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -37,6 +43,30 @@ class Request(Closed):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.post("/api/harness/transcribe")
+async def transcribe_speech(audio: UploadFile) -> dict:
+    data = await audio.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(422, "too_long")
+    try:
+        pcm = await asyncio.to_thread(decode, data)
+    except BadAudio:
+        raise HTTPException(422, "bad_audio") from None
+    if seconds(pcm) > MAX_SECONDS + 1:
+        raise HTTPException(422, "too_long")
+    spans = await asyncio.to_thread(find_speech, pcm)
+    if not spans:       # silence is never sent: Whisper would invent words for it
+        raise HTTPException(422, "no_speech")
+    chunks = chunk(pcm, spans)
+    try:
+        heard = await asyncio.gather(*(whisper(part.pcm) for part in chunks))
+    except SpeechUnavailable:
+        raise HTTPException(503, "speech_unavailable") from None
+    if len(chunks) == 1:
+        return {"text": heard[0][0]}
+    return {"text": join([(part.start_s, words) for part, (_, words) in zip(chunks, heard)])}
 
 
 @app.post("/api/harness/plan")
