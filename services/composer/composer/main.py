@@ -73,7 +73,7 @@ def create_app(infer: Infer | None = None, permission: Permission = _ask_learnin
 
     @app.post("/api/composer/page")
     def page(body: Wish) -> PageText:
-        if body.unfinished and body.unfinished.unit not in unit_names():
+        if {body.unfinished and body.unfinished.unit, body.next} - {None} - unit_names():
             raise HTTPException(422, "There is no such unit.")
         return opening(body)
 

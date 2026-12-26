@@ -1,14 +1,14 @@
-"""What Tattva writes before a lesson: it repeats what the student said and asks for the next thing it needs."""
+"""What Tattva says before a lesson. It is spoken and shown as a subtitle, so it is short and ends with one question."""
 
 from typing import Literal
 
 from pydantic import Field
 
-from .segment import Closed, Control, Scene
+from .segment import Closed
 
-TOPICS = {"factorisation": "Solving by factorising", "discriminant": "Graphs and roots"}
-EXAMS = {"today": "Your exam is today", "tomorrow": "Your exam is tomorrow", "this_week": "Your exam is this week", "later": "You have an exam coming up"}
-CURVE = Scene(component="parabola", a=1, b=0, c=-4, line=0, control=Control(name="c", min=-9, max=5))
+TOPICS = {"factorisation": "solving by factorising", "discriminant": "graphs and roots"}
+EXAMS = {"today": "your exam is today", "tomorrow": "your exam is tomorrow",
+         "this_week": "your exam is this week", "later": "you have an exam coming up"}
 
 
 class Unfinished(Closed):
@@ -17,43 +17,43 @@ class Unfinished(Closed):
 
 
 class Wish(Closed):
-    """What the student has said so far."""
+    """What the student has said so far, and where they are in the topic."""
     topic: Literal["factorisation", "discriminant"] | None
     minutes: int | None = Field(ge=0, le=999)       # 0 means no limit
     exam: Literal["today", "tomorrow", "this_week", "later"] | None
     unfinished: Unfinished | None
+    next: str | None = Field(max_length=60)
 
 
 class PageText(Closed):
-    title: str
-    lines: list[str]
-    says: list[str]             # things the student could say next
-    scene: Scene | None
+    says: str
 
 
 def opening(wish: Wish) -> PageText:
-    if not (wish.topic or wish.exam or wish.minutes is not None):
-        lines, says = ["Tell me about an exam, how long you have, or something that puzzles you."], [
-            "I have an exam tomorrow and 20 minutes", "Practise solving by factorising", "Practise graphs and roots",
-            "Why do some curves never touch the x-axis?"]
-        if wish.unfinished:
-            unit = wish.unfinished.unit.replace("_", " ")
-            lines.insert(0, f"You stopped in the middle of {unit} {wish.unfinished.when}.")
-            says.insert(0, "Carry on where I left off")
-        return PageText(title="What would you like to work on?", lines=lines, says=says, scene=CURVE)
+    return PageText(says=_says(wish))
+
+
+def _says(wish: Wish) -> str:
     heard = _heard(wish)
-    if wish.topic is None:
-        return PageText(title="What should we practise?", lines=heard, says=list(TOPICS.values()), scene=CURVE)
-    return PageText(title="How long do you have?", lines=heard, says=["10 minutes", "20 minutes", "Half an hour", "No limit"], scene=CURVE)
+    if wish.topic:
+        return f"{heard} We'll practise {TOPICS[wish.topic]}. How long do you have?".strip()
+    if heard:
+        return f"{heard} Shall we practise {TOPICS['factorisation']}, or {TOPICS['discriminant']}?"
+    if wish.unfinished:
+        when = "earlier today" if wish.unfinished.when == "today" else wish.unfinished.when
+        return f"Welcome back. You were in the middle of {_name(wish.unfinished.unit)} {when}. Shall we carry on?"
+    if wish.next:
+        return f"Welcome back. Next is {_name(wish.next)}. Shall we carry on?"
+    return "What would you like to do? Tell me about an exam, how long you have, or something that puzzles you."
 
 
-def _heard(wish: Wish) -> list[str]:
+def _name(unit: str) -> str:
+    return "nature of roots" if unit == "root_nature" else unit.replace("_", " ")
+
+
+def _heard(wish: Wish) -> str:
     time = None
     if wish.minutes is not None:
         time = "there's no time limit" if wish.minutes == 0 else f"you have {wish.minutes} minute{'' if wish.minutes == 1 else 's'}"
-    parts = [part for part in (EXAMS[wish.exam] if wish.exam else None, time) if part]
-    said = ", and ".join(parts)
-    lines = said[:1].upper() + said[1:] + "." if said else ""
-    if wish.topic:
-        lines = f"{lines} We'll practise {TOPICS[wish.topic].lower()}.".strip()
-    return [lines]
+    said = ", and ".join(part for part in (EXAMS[wish.exam] if wish.exam else None, time) if part)
+    return said[:1].upper() + said[1:] + "." if said else ""
