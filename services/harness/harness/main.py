@@ -94,6 +94,8 @@ async def read_handwriting(image: UploadFile) -> dict:
         raise HTTPException(422, "bad_image") from None
     except reading.NothingRead:
         raise HTTPException(422, "nothing_read") from None
+    except reading.ReadingBusy:
+        raise HTTPException(503, "reading_busy") from None
     except reading.ReadingUnavailable:
         raise HTTPException(503, "reading_unavailable") from None
 

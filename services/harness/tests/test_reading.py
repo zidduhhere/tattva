@@ -3,9 +3,10 @@ import json
 import struct
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
-from groq import GroqError
+from groq import GroqError, RateLimitError
 
 from harness import main, reading
 from harness.main import app
@@ -97,3 +98,32 @@ def test_a_long_reply_is_cut(groq):
     groq.reply = json.dumps({"lines": ["x" * 300] * 30})
     lines = send(png()).json()["lines"]
     assert (len(lines), {len(line) for line in lines}) == (20, {200})
+
+
+def limited(wait):
+    reply = httpx.Response(429, headers={"retry-after": wait}, request=httpx.Request("POST", "https://groq.test"))
+    return RateLimitError("limit", response=reply, body=None)
+
+
+def test_a_short_limit_is_waited_out_once(groq, monkeypatch):
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+        groq.reply = '{"lines": ["x = 2"]}'
+
+    monkeypatch.setattr(reading, "_sleep", sleep)
+    groq.reply = limited("9")
+    assert send(png()).json() == {"lines": ["x = 2"]}
+    assert waits == [9.0] and len(groq.asked) == 2
+
+
+@pytest.mark.parametrize("wait, calls", [("50", 1), ("9", 2), ("soon", 1)])
+def test_a_longer_limit_says_so_instead_of_blaming_the_writing(groq, monkeypatch, wait, calls):
+    async def sleep(_):
+        return None
+
+    monkeypatch.setattr(reading, "_sleep", sleep)
+    groq.reply = limited(wait)
+    reply = send(png())
+    assert (reply.status_code, reply.json()["detail"], len(groq.asked)) == (503, "reading_busy", calls)
