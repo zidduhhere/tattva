@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,12 +10,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from .audio import MAX_SECONDS, BadAudio, chunk, decode, find_speech, seconds
 from .phrases import match_phrases
 from .registry import InvalidPlan, validate
+from .router import providers, route, warm_up
 from .transcribe import SpeechUnavailable, join, transcribe
 
 MAX_BYTES = 5_000_000
 whisper = transcribe        # replaced in tests
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    warming = asyncio.create_task(warm_up())
+    yield
+    warming.cancel()
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class Closed(BaseModel):
@@ -75,7 +85,10 @@ async def plan(request: Request) -> dict:
     matched = match_phrases(request.text)
     step = {"by": "phrase", "ms": round((time.perf_counter() - started) * 1000), "result": "matched" if matched else "no match"}
     if matched is None:
-        return _reply("unsupported", "none", [step], reason="not_understood")
+        routed = await route(request.text, request.context.model_dump(), providers())
+        reason = None if routed.plan.outcome == "plan" else "not_understood"
+        return _reply(routed.plan.outcome, routed.understood_by, [step, *routed.tried],
+                      actions=routed.plan.as_dict()["actions"], reason=reason)
     try:
         checked = validate(matched.as_dict(), request.context.available_tools)
     except InvalidPlan:

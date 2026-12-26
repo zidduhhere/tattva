@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable
 
-from .registry import MAX_ACTIONS, TOOLS, Action, Plan, unit_names
+from .registry import MAX_ACTIONS, Action, Plan, link, unit_names
 
 _ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
          "sixteen seventeen eighteen nineteen").split()
@@ -89,7 +89,7 @@ def match_phrases(text: str) -> Plan | None:
         if found is None:
             return None
         tool, args = found
-        actions.append(Action(f"a{number}", tool, _link(tool, args, actions)))
+        actions.append(Action(f"a{number}", tool, link(tool, args, actions)))
     return Plan("plan", actions)
 
 
@@ -120,13 +120,3 @@ def _unit(said: str) -> str | None:
         return _ALIASES[said]
     words = {word.rstrip("s") for word in said.split()} - {"of", "the", "lesson", "unit"}
     return next((unit for unit in unit_names() if {w.rstrip("s") for w in unit.split("_")} == words), None)
-
-
-def _link(tool: str, args: dict, earlier: list[Action]) -> dict:
-    """Point an action at the lesson or graph opened just before it in the same request."""
-    linked = dict(args)
-    for name, arg in TOOLS[tool].args.items():
-        if arg.kind == "reference":
-            source = next((a for a in reversed(earlier) if TOOLS[a.tool].gives == arg.refers_to), None)
-            linked[name] = f"${source.id}.{arg.refers_to}" if source else None
-    return linked

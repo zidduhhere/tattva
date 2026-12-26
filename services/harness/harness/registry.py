@@ -37,13 +37,13 @@ _NUMBER = ("a", "b", "c")
 TOOLS: dict[str, Tool] = {
     "resume_session": Tool("Reopen an earlier lesson.", {
         "when": Arg("yesterday only if the student says so", ("latest", "yesterday"))}, "active_equation", True),
-    "open_unit": Tool("Start a lesson on one skill.", {"unit": Arg("the skill", kind="unit")}, "active_equation", True),
+    "open_unit": Tool("Start learning or practising one skill the student names.", {"unit": Arg("the skill", kind="unit")}, "active_equation", True),
     "next_activity": Tool("Go on to the next question.", {}, "active_equation", True),
-    "pause_session": Tool("Pause the lesson and save it.", {}),
+    "pause_session": Tool("Save the lesson and stop for now, whenever the student has to leave or take a break.", {}),
     "navigate_back": Tool("Go back to the home page.", {}),
-    "request_hint": Tool("Give one hint.", {}),
-    "show_solution": Tool("Show how the question is solved.", {}),
-    "explain_unit": Tool("Explain a skill.", {
+    "request_hint": Tool("Give one small hint, when the student is stuck or does not know what to do.", {}),
+    "show_solution": Tool("Show the full worked solution, when the student wants to see how this question is done.", {}),
+    "explain_unit": Tool("Explain the idea behind a skill, when the student asks why or how a method works.", {
         "unit": Arg("the skill, or null for whatever is on screen", kind="unit", optional=True)}),
     "show_graph": Tool("Draw the graph of the equation.", {
         "source": Arg("$ID.active_equation of an earlier action that opens a lesson, or null",
@@ -54,7 +54,7 @@ TOOLS: dict[str, Tool] = {
                      kind="reference", optional=True, refers_to="model_id"),
         "coefficient": Arg("a is with x^2, b is with x, c is the last number; null if not named", _NUMBER, optional=True),
         "value": Arg("the number as the student said it, or null", kind="integer", optional=True)}),
-    "set_coefficient": Tool("Change a number in the equation to a new value the student gave.", {
+    "set_coefficient": Tool("Change a number in the equation to a new value the student gave, also for 'what if it was'.", {
         "coefficient": Arg("a is with x^2, b is with x, c is the last number; null if not named", _NUMBER, optional=True),
         "from_value": Arg("the number it is now, as the student said it, or null", kind="integer", optional=True),
         "value": Arg("the new number", kind="integer")}),
@@ -94,6 +94,29 @@ def unit_names() -> tuple[str, ...]:
     folder = os.environ.get("KNOWLEDGE_DIR") or Path(__file__).resolve().parents[4] / "knowledge_base" / "knowledge"
     topic = yaml.safe_load((Path(folder) / "quadratics" / "map.yaml").read_text())
     return tuple(c["id"].rsplit(".", 1)[-1] for c in topic["concepts"] if c["status"] != "placeholder")
+
+
+def link(tool: str, args: dict, earlier: list[Action]) -> dict:
+    """Point an action at the lesson or graph opened just before it in the same request."""
+    linked = dict(args)
+    for name, arg in TOOLS[tool].args.items():
+        if arg.kind == "reference":
+            source = next((a for a in reversed(earlier) if TOOLS[a.tool].gives == arg.refers_to), None)
+            linked[name] = f"${source.id}.{arg.refers_to}" if source else None
+    return linked
+
+
+def complete(raw: object) -> object:
+    """Number and link a model's actions. A reply of the wrong shape is left for `validate` to refuse."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("actions"), list):
+        return raw
+    actions: list[Action] = []
+    for number, item in enumerate(raw["actions"], 1):
+        if not (isinstance(item, dict) and isinstance(item.get("args"), dict)
+                and isinstance(item.get("tool"), str) and item["tool"] in TOOLS):
+            return raw
+        actions.append(Action(f"a{number}", item["tool"], link(item["tool"], item["args"], actions)))
+    return {"outcome": raw.get("outcome"), "actions": [asdict(action) for action in actions]}
 
 
 def validate(raw: object, available: list[str]) -> Plan:
@@ -154,20 +177,20 @@ def _fits(value: object, arg: Arg, earlier: dict[str, Action]) -> bool:
 
 
 def plan_schema() -> dict:
-    """A strict JSON schema: every object closed, every field required."""
+    """What a model fills in, as a strict JSON schema. `complete` adds the ids and references."""
     def closed(properties: dict) -> dict:
         return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
     def field(arg: Arg) -> dict:
         choices = unit_names() if arg.kind == "unit" else arg.choices
         kind = "integer" if arg.kind == "integer" else "string"
-        schema: dict = {"type": [kind, "null"] if arg.optional else kind, "description": arg.says}
+        schema: dict = {"type": kind, "description": arg.says}
         if choices:
-            schema["enum"] = [*choices, None] if arg.optional else list(choices)
-        return schema
+            schema["enum"] = list(choices)
+        return {"anyOf": [schema, {"type": "null"}]} if arg.optional else schema
 
-    actions = [closed({"id": {"type": "string"}, "tool": {"type": "string", "enum": [name]},
-                       "args": closed({key: field(arg) for key, arg in tool.args.items()})})
+    actions = [closed({"tool": {"type": "string", "enum": [name]},
+                       "args": closed({key: field(arg) for key, arg in tool.args.items() if arg.kind != "reference"})})
                for name, tool in TOOLS.items()]
     return closed({"outcome": {"type": "string", "enum": list(OUTCOMES)},
                    "actions": {"type": "array", "items": {"anyOf": actions}}})

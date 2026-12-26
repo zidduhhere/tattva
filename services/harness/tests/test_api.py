@@ -1,10 +1,19 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from harness import main
 from harness.main import app
 from harness.registry import TOOLS
+from harness.router import Provider
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def no_models(monkeypatch):
+    monkeypatch.setattr(main, "providers", lambda: [])
+
+
 CONTEXT = {"attempt_id": "att-1", "unit": "root_solving", "phase": "attempting", "selection": None,
            "components": [{"id": "graph", "type": "graph"}], "available_tools": list(TOOLS)}
 
@@ -25,6 +34,24 @@ def test_an_unknown_request_is_unsupported():
     reply = ask("tell me a joke").json()
     assert (reply["outcome"], reply["reason"], reply["actions"]) == ("unsupported", "not_understood", [])
     assert reply["understood_by"] == "none"
+
+
+def test_a_model_is_asked_only_when_no_phrase_matches(monkeypatch):
+    calls = []
+
+    async def ask(text, context, schema):
+        calls.append(text)
+        return {"outcome": "plan", "actions": [{"tool": "request_hint", "args": {}}]}
+
+    monkeypatch.setattr(main, "providers", lambda: [Provider("local", 1, ask)])
+    assert ask_harness("undo")["understood_by"] == "phrase" and calls == []
+    reply = ask_harness("nudge me in the right direction")
+    assert (reply["understood_by"], reply["actions"][0]["tool"]) == ("local", "request_hint")
+    assert [t["by"] for t in reply["tried"]] == ["phrase", "local"]
+
+
+def ask_harness(text):
+    return ask(text).json()
 
 
 def test_an_understood_request_that_cannot_happen_now_says_so():

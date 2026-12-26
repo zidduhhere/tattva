@@ -6,11 +6,11 @@ export const minus = (n: number) => String(n).replace("-", "−");
 
 /** Every number it could be. "The six" also finds −6, because that is how people read x² + x − 6. */
 export function matchCoefficient(coeffs: Coeffs, said: number | null, named: Coefficient | null): Coefficient[] {
-  if (named) return [named];
-  if (said === null) return [...ALL];
+  if (said === null) return named ? [named] : [...ALL];
   const exact = ALL.filter((name) => coeffs[name] === said);
-  if (said < 0 && exact.length > 0) return exact;
-  return ALL.filter((name) => Math.abs(coeffs[name]) === Math.abs(said));
+  const found = said < 0 && exact.length > 0 ? exact : ALL.filter((name) => Math.abs(coeffs[name]) === Math.abs(said));
+  // The student said the number; the letter may be a model's guess. It only settles a tie.
+  return named && found.includes(named) ? [named] : found;
 }
 
 export function nameOf(coeffs: Coeffs, name: Coefficient): string {

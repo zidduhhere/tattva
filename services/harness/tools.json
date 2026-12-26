@@ -14,7 +14,7 @@
     }
   },
   "open_unit": {
-    "says": "Start a lesson on one skill.",
+    "says": "Start learning or practising one skill the student names.",
     "gives": "active_equation",
     "args": {
       "unit": {
@@ -30,7 +30,7 @@
     "args": {}
   },
   "pause_session": {
-    "says": "Pause the lesson and save it.",
+    "says": "Save the lesson and stop for now, whenever the student has to leave or take a break.",
     "gives": null,
     "args": {}
   },
@@ -40,17 +40,17 @@
     "args": {}
   },
   "request_hint": {
-    "says": "Give one hint.",
+    "says": "Give one small hint, when the student is stuck or does not know what to do.",
     "gives": null,
     "args": {}
   },
   "show_solution": {
-    "says": "Show how the question is solved.",
+    "says": "Show the full worked solution, when the student wants to see how this question is done.",
     "gives": null,
     "args": {}
   },
   "explain_unit": {
-    "says": "Explain a skill.",
+    "says": "Explain the idea behind a skill, when the student asks why or how a method works.",
     "gives": null,
     "args": {
       "unit": {
@@ -105,7 +105,7 @@
     }
   },
   "set_coefficient": {
-    "says": "Change a number in the equation to a new value the student gave.",
+    "says": "Change a number in the equation to a new value the student gave, also for 'what if it was'.",
     "gives": null,
     "args": {
       "coefficient": {

@@ -99,6 +99,13 @@ def test_the_schema_is_strict_everywhere():
         assert sorted(node["required"]) == sorted(node["properties"])
 
 
+def test_models_are_not_asked_for_ids_or_references():
+    items = plan_schema()["properties"]["actions"]["items"]["anyOf"]
+    assert all(set(item["properties"]) == {"tool", "args"} for item in items)
+    graph = next(i for i in items if i["properties"]["tool"]["enum"] == ["show_graph"])
+    assert set(graph["properties"]["args"]["properties"]) == {"position"}
+
+
 def test_no_tool_can_submit_or_mark():
     assert not [name for name in TOOLS if any(word in name for word in ("submit", "mark", "estimate", "understood"))]
 

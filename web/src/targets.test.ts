@@ -12,7 +12,9 @@ test.each([
   ["minus five, when it is plus five", q(1, 5, 6), -5, null, ["b"]],
   ["a nine that is not there", q(1, -5, 6), 9, null, []],
   ["b by name", q(1, -5, 6), null, "b", ["b"]],
-  ["b by name, with the wrong number", q(1, -5, 6), 6, "b", ["b"]],
+  ["the five, when a model guessed the wrong letter", q(1, -5, 6), 5, "a", ["b"]],
+  ["the six by x, when there are two", q(1, 6, -6), 6, "b", ["b"]],
+  ["a number that is not there, whatever the letter", q(1, -5, 6), 9, "c", []],
   ["nothing at all", q(1, -5, 6), null, null, ["a", "b", "c"]],
 ] as const)("%s", (_, coeffs, said, named, found) => {
   expect(matchCoefficient(coeffs, said, named)).toEqual(found);
