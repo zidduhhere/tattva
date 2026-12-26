@@ -17,7 +17,7 @@ export const WRONG = ["x^2-5x+6=0", "(x-2)(x-3)=0", "x=-2,-3"];
 export const RIGHT = ["(x-2)(x-3)=0", "x=2,3"];
 
 export async function startRevision(page: Page) {
-  await page.goto("/");
+  await page.goto("/quadratics");
   await page.getByRole("button", { name: "Start factorising" }).click();
   await page.getByRole("textbox", { name: "Line 1" }).waitFor();
 }
@@ -32,4 +32,24 @@ export async function writeLines(page: Page, lines: string[]) {
 
 export async function submit(page: Page) {
   await page.getByRole("button", { name: "Check my work" }).click();
+}
+
+/** The box for typed requests stays shut until it is wanted. */
+export async function openBox(page: Page) {
+  const box = page.getByRole("textbox", { name: "Ask Tattva" });
+  if (await box.isVisible()) return box;
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Type a request" }).click();
+  return box;
+}
+
+export async function say(page: Page, text: string) {
+  const box = await openBox(page);
+  await box.fill(text);
+  await box.press("Enter");
+}
+
+export async function pause(page: Page) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Pause" }).click();
 }

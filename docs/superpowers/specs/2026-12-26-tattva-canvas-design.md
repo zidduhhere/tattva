@@ -8,7 +8,7 @@ The lesson becomes **one dotted page**. The student writes on it with a pen. Tat
 
 | Needed | How |
 |---|---|
-| Pen, highlighter, eraser, select, voice | A floating toolbar at the bottom |
+| Pen, highlighter, eraser, voice | A low floating toolbar at the bottom of every screen. Pressing the tool in hand puts it down. |
 | Undo and redo | One history for ink, graph and explanations |
 | Tattva writes on the page | Text appears in handwriting, line by line, in blue for prompts and black for working |
 | Handwritten work can be marked | Read into lines, **shown to the student to correct**, then marked as now |
@@ -23,14 +23,14 @@ The lesson becomes **one dotted page**. The student writes on it with a pen. Tat
 | Token | Value | Used for |
 |---|---|---|
 | Paper | `#fdfdfe` | The page |
-| Dot | `#d4d6df` | The dotted grid, every 24 units |
+| Dot | `#d4d6df` | The dotted grid, every 24 units, drawn very small |
 | Ink | `#16171c` | Printed maths, working |
 | Blue pen | `#1f27e0` | The student's pen, the curve, Tattva's prompts and notes |
 | Highlighter | `#fbf3a0` | The part of an equation to look at, or that can be changed |
 | Marking pen | `#c22a3a` | Marks on working only |
 
-- **Type:** Kalam Light for everything handwritten, KaTeX for printed maths, Atkinson Hyperlegible Next for buttons and menus.
-- **The page's dots are the graph's grid.** The axes and whole numbers always fall on dots, so reading a value never needs a second grid. This is the one detail to get exactly right.
+- **Type:** Kalam Light for everything handwritten, KaTeX for printed maths, Hanken Grotesk for buttons and menus, Lexend for the logo.
+- **The page's dots are the graph's grid.** The axes and the numbers marked on them always fall on dots, so reading a value never needs a second grid. This is the one detail to get exactly right.
 - **Motion:** handwriting is revealed as if being written, once, when it is new. With reduced motion it simply appears.
 
 ```
@@ -43,10 +43,20 @@ The lesson becomes **one dotted page**. The student writes on it with a pen. Tat
    (x − 2)(x − 3) = 0      ✓                  o----|---o-------- x
    x = −2, −3              ✗                   \___●__/
 
-   Hint        [ select  pen  highlighter  eraser | voice ]   Check my work
+   Hint        [ pen  highlighter  eraser | voice ]   Check my work
 ```
 
 Content is left-aligned: question and working on the left, graph on the right. The page is 1440 units wide and scales to the window. It grows downwards as more is written.
+
+### Home and the top bar
+
+Added the same day, from the owner's second picture and notes.
+
+- **Home** asks "What shall we learn today?" above six drawn topics. Quadratic equations is highlighted and opens; the other five say they aren't ready yet.
+- **Each drawing moves the way its mathematics does:** the curve rises until its roots meet, the triangle's corner and angle change together, slices fill up, the line turns, dice roll, bars change height. They take turns three times, then rest. Pointing at one moves it. With reduced motion nothing moves by itself.
+- **The top bar has no background,** so the dots run behind it and nothing is cut off. It scrolls away with the page; undo, redo and the menu stay on a small pill.
+- **Typing a request** is in the "More" menu, or press `/`.
+- Ink drawn on home and other pages of buttons is not saved.
 
 ## Parts
 

@@ -1,4 +1,5 @@
-/** What is open beside the question, with undo. Never holds the student's work. */
+/** What is on the page besides the question and the typed answer, with undo. */
+import { MOST_STROKES, type Stroke, readInk } from "./ink";
 import { type Coefficient, type Coeffs, type Controls, DEFAULT_CONTROLS, same } from "./maths";
 
 export type Position = "beside" | "below";
@@ -7,6 +8,7 @@ export type Layout = {
   adjustable: Coefficient[];
   explanation: string | null;
   exploring: Coeffs | null;
+  ink: Stroke[];
 };
 export type History = { present: Layout; past: Layout[]; future: Layout[]; dragFrom: Layout | null; controls: Controls };
 
@@ -16,11 +18,13 @@ export type Action =
   | { type: "setCoefficient"; coefficient: Coefficient; value: number }
   | { type: "setCurve"; coeffs: Coeffs }      // while dragging
   | { type: "commit" } | { type: "cancel" }   // the drag ended, or was abandoned
+  | { type: "draw"; stroke: Stroke }
+  | { type: "erase"; ids: string[] }          // one sweep of the eraser
   | { type: "explain"; unit: string }
   | { type: "hide"; target: "graph" | "explanation" }
   | { type: "undo" } | { type: "redo" } | { type: "newQuestion" };
 
-const EMPTY: Layout = { graph: null, adjustable: [], explanation: null, exploring: null };
+const EMPTY: Layout = { graph: null, adjustable: [], explanation: null, exploring: null, ink: [] };
 
 export function open(saved?: unknown, controls = DEFAULT_CONTROLS): History {
   return { present: { ...EMPTY, ...readSaved(saved) }, past: [], future: [], dragFrom: null, controls };
@@ -28,12 +32,13 @@ export function open(saved?: unknown, controls = DEFAULT_CONTROLS): History {
 
 function readSaved(saved: unknown): Partial<Layout> {
   const layout = (saved ?? {}) as Partial<Layout>;
+  const ink = readInk(layout.ink);
   const q = layout.exploring;
   const explanation = typeof layout.explanation === "string" ? layout.explanation : null;
   const usable = q && [q.a, q.b, q.c].every(Number.isInteger) && q.a !== 0;
-  if (!usable || !(layout.graph === "beside" || layout.graph === "below")) return { explanation };
+  if (!usable || !(layout.graph === "beside" || layout.graph === "below")) return { explanation, ink };
   const adjustable = (Array.isArray(layout.adjustable) ? layout.adjustable : []).filter((n) => "abc".includes(n));
-  return { graph: layout.graph, exploring: q, adjustable, explanation };
+  return { graph: layout.graph, exploring: q, adjustable, explanation, ink };
 }
 
 export function reduce(history: History, action: Action): History {
@@ -63,6 +68,12 @@ export function reduce(history: History, action: Action): History {
       return { present, past: [...past, dragFrom], future: [], dragFrom: null, controls };
     case "cancel":
       return dragFrom ? { ...history, present: dragFrom, dragFrom: null } : history;
+    case "draw":
+      return present.ink.length >= MOST_STROKES ? history : change({ ink: [...present.ink, action.stroke] });
+    case "erase": {
+      const ink = present.ink.filter((stroke) => !action.ids.includes(stroke.id));
+      return ink.length === present.ink.length ? history : change({ ink });
+    }
     case "explain":
       return present.explanation === action.unit ? history : change({ explanation: action.unit });
     case "hide":

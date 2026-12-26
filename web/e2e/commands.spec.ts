@@ -1,13 +1,6 @@
-import type { Page } from "@playwright/test";
-import { RIGHT, expect, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, say, startRevision, submit, test, writeLines } from "./helpers";
 
 const OPENING = "Take me back to yesterday's lesson, show the graph beside the equation, and let me change the six.";
-
-async function say(page: Page, text: string) {
-  const box = page.getByRole("textbox", { name: "Ask Tattva" });
-  await box.fill(text);
-  await box.press("Enter");
-}
 
 test("the opening request reopens the sample lesson with the graph and an adjustable six", async ({ page, request }) => {
   expect((await request.post("/api/learning/demo/reset")).ok()).toBe(true);
@@ -61,7 +54,7 @@ test("pause, carry on and go home by typing", async ({ page }) => {
   await say(page, "continue where I stopped");
   await expect(page.getByRole("textbox", { name: "Line 1" })).toBeVisible();
   await say(page, "take me home");
-  await expect(page.getByRole("heading", { name: "What would you like to work on?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What shall we learn today?" })).toBeVisible();
   await say(page, "give me a hint");
   await expect(page.getByTestId("command-says")).toContainText("Open a lesson first");
 });

@@ -1,4 +1,5 @@
 /** Exploring an idea: explanations with a scene to move. The maths matches services/composer, and nothing here needs the network. */
+import { MOST_STROKES, type Stroke, readInk } from "./ink";
 import { type Coeffs, discriminant, realRoots } from "./maths";
 import type { Strategy } from "./orchestrator";
 
@@ -19,7 +20,8 @@ export type Reply = {
 export type Event = { kind: "moved" | "predicted"; from_crossings: number | null; to_crossings: number | null; correct: boolean | null };
 export type ExploreState = {
   version: 1; segments: Segment[]; current: number; scene: Scene; prediction: number | null;
-  history: { scene: Scene; current: number }[]; events: Event[]; meanings: string[];
+  ink: Stroke[];
+  history: { scene: Scene; current: number; ink: Stroke[] }[]; events: Event[]; meanings: string[];
 };
 
 const MOST_STEPS = 200;
@@ -68,19 +70,19 @@ export const showing = (state: ExploreState) => state.segments[state.current]!;
 
 export function open(reply: Reply): ExploreState {
   const segment = shown(reply);
-  return { version: 1, segments: [segment], current: 0, scene: segment.scene, prediction: null, history: [], events: [], meanings: reply.meanings };
+  return { version: 1, segments: [segment], current: 0, scene: segment.scene, prediction: null, ink: [], history: [], events: [], meanings: reply.meanings };
 }
 
-const step = ({ history, scene, current }: ExploreState) => [...history, { scene, current }].slice(-MOST_STEPS);
+const step = ({ history, scene, current, ink }: ExploreState) => [...history, { scene, current, ink }].slice(-MOST_STEPS);
 const note = (state: ExploreState, event: Partial<Event> & Pick<Event, "kind">) =>
   [...state.events, { from_crossings: null, to_crossings: null, correct: null, ...event }].slice(-MOST_EVENTS);
 
-/** Show a new segment under the current one. */
+/** Show a new segment under the current one. Ink belongs to the segment it was drawn on. */
 export function add(state: ExploreState, reply: Reply): ExploreState {
   const segment = shown(reply);
   return {
     ...state, segments: [...state.segments.slice(0, state.current + 1), segment], current: state.current + 1,
-    scene: segment.scene, prediction: null, history: step(state), meanings: reply.meanings,
+    scene: segment.scene, prediction: null, ink: [], history: step(state), meanings: reply.meanings,
   };
 }
 
@@ -91,6 +93,12 @@ export function move(state: ExploreState, scene: Scene): ExploreState {
   const events = before === after ? state.events : note(state, { kind: "moved", from_crossings: before, to_crossings: after });
   return { ...state, scene, history: step(state), events };
 }
+
+export const draw = (state: ExploreState, stroke: Stroke): ExploreState =>
+  (state.ink.length >= MOST_STROKES ? state : { ...state, ink: [...state.ink, stroke], history: step(state) });
+
+export const erase = (state: ExploreState, ids: string[]): ExploreState =>
+  ({ ...state, ink: state.ink.filter((stroke) => !ids.includes(stroke.id)), history: step(state) });
 
 export function predict(state: ExploreState, prediction: number): ExploreState {
   return { ...state, prediction, events: note(state, { kind: "predicted", correct: prediction === crossings(showing(state).scene) }) };
@@ -108,7 +116,8 @@ export const TIMES = ["Not at all", "Once", "Twice"];
 export function outcome(state: ExploreState) {
   const segment = showing(state);
   const { prediction, scene } = state;
-  const moved = state.history.some((past) => past.current === state.current);
+  const elsewhere = (s: Scene) => s.c !== segment.scene.c || s.line !== segment.scene.line;
+  const moved = elsewhere(scene) || state.history.some((past) => past.current === state.current && elsewhere(past.scene));
   if (segment.question.kind === "predict_crossings" && prediction === null && !moved) return null;
   const started = crossings(segment.scene), right = prediction === started;
   return {
@@ -134,5 +143,6 @@ export function readSaved(text: string | null): ExploreState | null {
     && Array.isArray(saved.meanings) && place(saved.current) && scene(saved.scene)
     && saved.history.every((past) => place(past?.current) && scene(past.scene))
     && saved.segments.every((s) => scene(s?.scene) && [s.explanation, s.rules, s.follow_ups].every(Array.isArray) && typeof s.question?.text === "string");
-  return good ? saved : null;
+  if (!good) return null;
+  return { ...saved, ink: readInk(saved.ink), history: saved.history.map((past) => ({ ...past, ink: readInk(past.ink) })) };
 }

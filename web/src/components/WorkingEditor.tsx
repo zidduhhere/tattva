@@ -1,6 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import type { Evaluation, LineStatus } from "../api";
-import { Equation } from "./Equation";
 
 type Props = {
   lines: string[];
@@ -19,7 +18,7 @@ const MARKS: Record<LineStatus, { sign: string; says: (n: number) => string } | 
   not_marked: null,
 };
 
-/** The student's page: they write on the rules, the marking appears in the margin. */
+/** Typed working, in the student's own hand. Marks appear in the margin. */
 export function WorkingEditor({ lines, evaluation, readOnly, onChange, onSubmit }: Props) {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const focusNext = useRef<number | null>(null);
@@ -30,7 +29,7 @@ export function WorkingEditor({ lines, evaluation, readOnly, onChange, onSubmit 
     focusNext.current = null;
   });
 
-  const edit = (index: number, text: string) => onChange(lines.map((line, i) => (i === index ? text : line)));
+  const edit = (index: number, text: string) => onChange(lines.map((line, i) => (i === index ? text.replaceAll("^2", "²") : line)));
 
   const onKey = (event: KeyboardEvent, index: number) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -67,11 +66,10 @@ export function WorkingEditor({ lines, evaluation, readOnly, onChange, onSubmit 
               ref={(element) => { inputs.current[index] = element; }}
               aria-label={`Line ${number}`} aria-invalid={looksOff || undefined}
               value={line} readOnly={readOnly} maxLength={200} autoComplete="off" autoCapitalize="off" spellCheck={false}
-              placeholder={index === 0 && lines.length === 1 ? "Write your first line, then press Enter" : undefined}
+              placeholder={index === 0 && lines.length === 1 ? "Write here, or tap to type" : undefined}
               onChange={(event) => edit(index, event.target.value)}
               onKeyDown={(event) => onKey(event, index)}
             />
-            <span className="preview" aria-hidden="true">{line.trim() && <Equation text={line} />}</span>
             {marked?.note && mark && <p className="line-note">{marked.note}</p>}
           </li>
         );

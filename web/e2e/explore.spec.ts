@@ -1,11 +1,11 @@
 import type { Page, Route } from "@playwright/test";
-import { RIGHT, expect, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, say, startRevision, submit, test, writeLines } from "./helpers";
 
 const says = (page: Page) => page.getByTestId("graph-says");
 const steps = (page: Page) => page.getByRole("article");
 
 async function explore(page: Page, start?: string) {
-  await page.goto("/");
+  await page.goto("/quadratics");
   await page.getByRole("button", { name: "Explore nature of roots" }).click();
   await expect(steps(page)).toHaveCount(1);
   if (start) {
@@ -80,8 +80,7 @@ test("why adds an explanation below, keeps the earlier one, and undo goes back",
   await explore(page, "A problem");
   await drag(page, /^Line/, 0, 5);
   const before = await steps(page).count();
-  await page.getByRole("textbox", { name: "Ask Tattva" }).fill("Why?");
-  await page.keyboard.press("Enter");
+  await say(page, "Why?");
   await expect(steps(page)).toHaveCount(before + 1);
   await expect(steps(page).last()).toContainText("The reach is 15 metres.");
   await expect(steps(page).last()).toContainText("Written by AI, numbers checked");
@@ -96,8 +95,7 @@ test("why adds an explanation below, keeps the earlier one, and undo goes back",
 
 test("a change that code can make is marked as built by code", async ({ page }) => {
   await explore(page);
-  await page.getByRole("textbox", { name: "Ask Tattva" }).fill("turn it upside down");
-  await page.keyboard.press("Enter");
+  await say(page, "turn it upside down");
   await expect(steps(page).last()).toContainText("Built by code");
   await expect(page.getByTestId("scene-equation")).toHaveAttribute("aria-label", "y = -x^2 + 4x - 3");
 });

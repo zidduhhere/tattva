@@ -1,4 +1,4 @@
-import { RIGHT, WRONG, expect, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, WRONG, expect, pause, startRevision, submit, test, writeLines } from "./helpers";
 
 test("solve, see the first wrong line, correct it, pause and come back", async ({ page }) => {
   await startRevision(page);
@@ -16,9 +16,9 @@ test("solve, see the first wrong line, correct it, pause and come back", async (
   await expect(page.getByRole("heading", { name: "You fixed it" })).toBeVisible();
   await expect(page.getByTestId("solution")).toContainText("x = 2 or x = 3");
 
-  await page.getByRole("button", { name: "Pause" }).click();
+  await pause(page);
   await expect(page.getByRole("heading", { name: "Lesson paused" })).toBeVisible();
-  await page.goto("/");
+  await page.goto("/quadratics");
   await page.getByRole("button", { name: /^Carry on/ }).click();
   await expect(page.getByRole("heading", { name: "You fixed it" })).toBeVisible();
 
@@ -54,7 +54,7 @@ test("a draft survives closing the tab without pausing", async ({ page }) => {
   await writeLines(page, ["(x-2)(x-3)=0"]);
   await saved;
   await page.waitForTimeout(1200);
-  await page.goto("/");
+  await page.goto("/quadratics");
   await page.getByRole("button", { name: /^Carry on/ }).click();
   await expect(page.getByRole("textbox", { name: "Line 1" })).toHaveValue("(x-2)(x-3)=0");
 });

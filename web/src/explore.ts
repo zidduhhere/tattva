@@ -1,9 +1,10 @@
 /** The idea being explored. It lives outside React, like the open lesson, so spoken requests can reach it. */
 import { useSyncExternalStore } from "react";
 import { ApiError, api } from "./api";
+import type { Stroke } from "./ink";
 import { currentLearner } from "./learner";
 import type { Strategy } from "./orchestrator";
-import { type ExploreState, type Reply, type Scene, add, move, open, predict, readSaved, showing, undo } from "./segment";
+import { type ExploreState, type Reply, type Scene, add, draw, erase, move, open, predict, readSaved, showing, undo } from "./segment";
 
 type Exploring = {
   state: ExploreState | null;
@@ -98,6 +99,8 @@ class ExploreStore {
   letGo = () => { const { state, dragged } = this.now; if (state && dragged) this.keep(move(state, dragged)); };
   putBack = () => this.set({ dragged: null });
   predict = (count: number) => { if (this.now.state) this.keep(predict(this.now.state, count)); };
+  draw = (stroke: Stroke) => { if (this.now.state) this.keep(draw(this.now.state, stroke)); };
+  erase = (ids: string[]) => { if (this.now.state) this.keep(erase(this.now.state, ids)); };
   undo = () => { if (this.now.state) this.keep(undo(this.now.state)); };
 }
 

@@ -1,15 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Content, SessionView } from "../api";
 import { AnswerForm, type FormDraft, readForm } from "../components/AnswerForm";
 import { press } from "../commands";
+import { Dock } from "../components/Dock";
 import { Equation } from "../components/Equation";
 import { Explanation } from "../components/Explanation";
 import { GraphPanel } from "../components/GraphPanel";
+import { Hand, Title } from "../components/Hand";
+import type { Item } from "../components/Menu";
+import { Page } from "../components/Page";
+import { Notice } from "../components/Notice";
 import { Recap } from "../components/Recap";
+import { TopBar } from "../components/TopBar";
 import { WorkingEditor } from "../components/WorkingEditor";
+import { workBottom } from "../ink";
 import { lesson, useLesson } from "../lesson";
 import { endMessage, endTitle, nudge, pretty, unitName } from "../words";
 
+const ROOM_TO_WORK = 240;       // page units left free under a question
+const LEFT_COLUMN = 744;
 
 type Draft = string[] | FormDraft;
 
@@ -46,32 +55,30 @@ export function Workspace({ id }: { id: string }) {
   }, [id]);
 
   if (!view) {
-    return <div className="page">{problem ? <p role="alert" className="problem">{problem}</p> : <p>Opening your lesson…</p>}</div>;
+    return <Notice title="Your lesson">{problem ? <p role="alert" className="problem">{problem}</p> : <p>Opening your lesson…</p>}</Notice>;
   }
   if (view.status === "paused") {
     return (
-      <div className="page notice">
-        <h1>Lesson paused</h1>
+      <Notice title="Lesson paused">
         <p>Your work and your place are saved.</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
         <div className="actions">
           <button className="primary" onClick={() => lesson.open(id).catch((error: Error) => setProblem(error.message))}>Carry on</button>
           <button onClick={() => press("navigate_back", {})}>Back to home</button>
         </div>
-      </div>
+      </Notice>
     );
   }
   if (view.phase === "done") {
     return (
-      <div className="page notice">
-        <h1>{endTitle(view)}</h1>
+      <Notice title={endTitle(view)}>
         <p>{endMessage(view)}</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
         <div className="actions">
           <button className="primary" onClick={() => press("navigate_back", {})}>Back to home</button>
           {view.outcome === "achieved" && <button disabled={state.busy} onClick={() => press("next_activity", {})}>Practise more</button>}
         </div>
-      </div>
+      </Notice>
     );
   }
   return <OpenLesson key={view.attempt!.id} view={view} />;
@@ -107,75 +114,78 @@ function OpenLesson({ view }: { view: SessionView }) {
     await lesson.submit(content);
   };
 
+  const area = useRef<HTMLDivElement>(null);
+  const [areaHeight, setAreaHeight] = useState(ROOM_TO_WORK);
+  const { ink } = history.present;
+  useLayoutEffect(() => {
+    const top = area.current!.offsetTop;
+    setAreaHeight(workBottom(ink, { top, height: ROOM_TO_WORK, right: LEFT_COLUMN }) - top);
+  }, [ink, view]);
+
+  const hints = attempt.hints;
+  const recap = view.phase === "recap";
+  const more: Item[] = [
+    { label: "Explain this skill", pick: () => press("explain_unit", { unit: activity.unit }), disabled: explanation !== null || recap || busy },
+    { label: "Show the solution", pick: () => press("show_solution", {}), disabled: !open || busy },
+    { label: "Read the question aloud", pick: () => press("read_aloud", { target: "question" }) },
+    { label: "Pause", pick: () => press("pause_session", {}) },
+  ];
+
   return (
-    <div className="spread">
-      <section className="page left-page" aria-labelledby="question">
-        <div className="page-top">
-          <span>{unitName(activity.unit)}{view.sample && <span className="tag">Sample data</span>}</span>
+    <>
+      <TopBar title={unitName(activity.unit)} more={more}
+        aside={<>
+          {view.sample && <span className="tag">Sample data</span>}
           {left !== null && <span className="time">{left >= 60 ? `${Math.ceil(left / 60)} min left` : `${left} s left`}</span>}
-          <button onClick={() => press("pause_session", {})}>Pause</button>
-        </div>
-        <h1 id="question" className="question" tabIndex={-1} onPointerDown={() => lesson.select("question")}>{pretty(activity.prompt)}</h1>
-        <p className="question-equation" aria-label={activity.accessible_prompt}><Equation text={activity.equation} large /></p>
-        {attempt.repeat && <p className="quiet">You've seen this one before, so it's for practice.</p>}
+        </>}
+        undo={{ back: history.past.length > 0, forward: history.future.length > 0 }} />
+      <Page ink={ink} onDraw={(stroke) => lesson.dispatch({ type: "draw", stroke })} onErase={(ids) => lesson.dispatch({ type: "erase", ids })}>
+        <section className="column" aria-labelledby="question">
+          <h1 id="question" className="hand-title" tabIndex={-1} onPointerDown={() => lesson.select("question")}>
+            <Title>{pretty(activity.prompt)}</Title></h1>
+          <p className="question-equation" aria-label={activity.accessible_prompt}><Equation text={activity.equation} large /></p>
+          {attempt.repeat && <p className="quiet">You've seen this one before, so it's for practice.</p>}
 
-        {typed
-          ? <WorkingEditor lines={draft as string[]} evaluation={attempt.evaluation} readOnly={!open} onChange={change} onSubmit={submit} />
-          : <AnswerForm activity={activity} draft={draft as FormDraft} disabled={!open} onChange={change} />}
+          <div ref={area} className="work" style={{ minHeight: areaHeight }}>
+            {typed
+              ? <WorkingEditor lines={draft as string[]} evaluation={attempt.evaluation} readOnly={!open} onChange={change} onSubmit={submit} />
+              : <AnswerForm activity={activity} draft={draft as FormDraft} disabled={!open} onChange={change} />}
+          </div>
 
-        <div aria-live="polite">
-          {nothingYet && <p className="nudge">{typed ? "Write at least one line first." : "Fill in your answer with whole numbers first."}</p>}
-          {unread && <p className="nudge">I couldn't read all of that. This hasn't counted against you.</p>}
-          {view.phase === "reflection" && !unread && (
-            <div className="nudge"><p><strong>{nudge(view)}</strong></p><p>{pretty(attempt.probe ?? "")}</p></div>
+          <div className="said" aria-live="polite">
+            {nothingYet && <p>{typed ? "Write at least one line first." : "Fill in your answer with whole numbers first."}</p>}
+            {unread && <p>I couldn't read all of that. This hasn't counted against you.</p>}
+            {view.phase === "reflection" && !unread && <><p>{nudge(view)}</p><p>{pretty(attempt.probe ?? "")}</p></>}
+            {view.phase === "pending" && <p>Your work is saved. It will be checked in a moment.</p>}
+          </div>
+          {problem && <p role="alert" className="problem">{problem}{" "}
+            {problem.includes("another tab") && <button onClick={() => void lesson.refresh()}>Refresh</button>}</p>}
+          {!recap && hints.length > 0 && (
+            <ol className="hints" aria-live="polite">{hints.map((hint) => <li key={hint}><Hand>{pretty(hint)}</Hand></li>)}</ol>
           )}
-          {view.phase === "pending" && <p className="nudge">Your work is saved. It will be checked in a moment.</p>}
-        </div>
-        {problem && <p role="alert" className="problem">{problem}{" "}
-          {problem.includes("another tab") && <button onClick={() => void lesson.refresh()}>Refresh</button>}</p>}
+          {recap && <Recap view={view} />}
+          {graph === "below" && <GraphPanel />}
+        </section>
 
-        {open && (
-          <div className="actions">
-            <button className="primary" disabled={busy} onClick={submit}>Check my work</button>
-          </div>
-        )}
-        {graph === "below" && <GraphPanel />}
-      </section>
-
-      <aside className="page right-page" aria-label="Graph and help">
-        {explanation && <Explanation unit={explanation} />}
-        {graph === "beside" && <GraphPanel />}
-        {view.phase === "recap" ? (
-          <>
-            <Recap view={view} />
-            <div className="actions">
-              <button className="primary" disabled={busy} onClick={() => press("next_activity", {})}>Next question</button>
+        <aside className="column" aria-label="Graph and help">
+          {graph === "beside" && <GraphPanel />}
+          {curve && !graph && (
+            <div className="offer">
+              <button disabled={view.graph_locked || busy || view.phase === "pending"} onClick={() => press("show_graph", { source: null, position: "beside" })}>Show the graph</button>
+              {view.graph_locked && <p className="quiet">Make your prediction first. The graph opens after you check your answer.</p>}
+              {!view.graph_locked && open && <p className="quiet">It shows the answers, so this question will count as done with help.</p>}
             </div>
-          </>
-        ) : (
-          <>
-            <h2>Stuck?</h2>
-            {attempt.hints.length === 0 && <p>Ask for a hint, or see how it's done. It's fine to do either.</p>}
-            {attempt.hints.length > 0 && (
-              <ol className="hints" aria-live="polite">{attempt.hints.map((hint) => <li key={hint}>{pretty(hint)}</li>)}</ol>
-            )}
-            <div className="actions">
-              {attempt.hints.length < 5 && (
-                <button disabled={!open || busy} onClick={() => press("request_hint", {})}>{attempt.hints.length ? "Another hint" : "Give me a hint"}</button>
-              )}
-              <button disabled={!open || busy} onClick={() => press("show_solution", {})}>Show the solution</button>
-              {!explanation && <button disabled={!open || busy} onClick={() => press("explain_unit", { unit: activity.unit })}>Explain this skill</button>}
-            </div>
-          </>
+          )}
+          {explanation && <Explanation unit={explanation} />}
+        </aside>
+      </Page>
+      <Dock
+        left={!recap && hints.length < 5 && (
+          <button disabled={!open || busy} onClick={() => press("request_hint", {})}>{hints.length ? "Another hint" : "Give me a hint"}</button>
         )}
-        {curve && !graph && (
-          <div className="offer">
-            <button disabled={view.graph_locked || busy || view.phase === "pending"} onClick={() => press("show_graph", { source: null, position: "beside" })}>Show the graph</button>
-            {view.graph_locked && <p className="quiet">Make your prediction first. The graph opens after you check your answer.</p>}
-            {!view.graph_locked && open && <p className="quiet">The graph shows the answers, so this question will count as done with help.</p>}
-          </div>
-        )}
-      </aside>
-    </div>
+        right={recap
+          ? <button className="primary" disabled={busy} onClick={() => press("next_activity", {})}>Next question</button>
+          : open && <button className="primary" disabled={busy} onClick={submit}>Check my work</button>} />
+    </>
   );
 }

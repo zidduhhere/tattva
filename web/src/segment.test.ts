@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
-  type Reply, type Scene, type Segment, add, crossings, facts, fill, move, open, outcome, predict, readSaved, ruleFor, statement, undo,
+  type Reply, type Scene, type Segment, add, crossings, draw, erase, facts, fill, move, open, outcome, predict, readSaved, ruleFor, statement, undo,
 } from "./segment";
 
 const samples: { scene: Scene; facts: object; statement: string }[] =
@@ -58,6 +58,19 @@ test("a new segment after undo replaces the one that was undone", () => {
   let state = add(open(reply()), reply({ explanation: ["Second"] }));
   state = add(undo(state), reply({ explanation: ["Third"] }));
   expect(state.segments.map((s) => s.explanation[0])).toEqual(["The reach is {line} metres.", "Third"]);
+});
+
+test("ink is undone with everything else, and stays with its own segment", () => {
+  const stroke = { id: "a", tool: "pen" as const, points: [[0, 0, 0.5]] as [number, number, number][] };
+  let state = draw(open(reply()), stroke);
+  expect(outcome(state)).toBeNull();              // drawing is not the same as trying it
+  state = add(state, reply());
+  expect(state.ink).toEqual([]);
+  state = undo(state);
+  expect(state.ink).toEqual([stroke]);
+  expect(readSaved(JSON.stringify(state))).toEqual(state);
+  state = erase(state, ["a"]);
+  expect([state.ink, undo(state).ink, undo(undo(state)).ink]).toEqual([[], [stroke], []]);
 });
 
 test("a move that changes nothing is not a step to undo", () => {

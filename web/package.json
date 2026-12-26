@@ -9,9 +9,11 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/baloo-2": "6.0.0",
-    "@fontsource/atkinson-hyperlegible-next": "6.0.0",
+    "@fontsource/hanken-grotesk": "6.0.0",
+    "@fontsource/kalam": "6.0.0",
+    "@fontsource/lexend": "6.0.0",
     "katex": "0.19.2",
+    "perfect-freehand": "1.2.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

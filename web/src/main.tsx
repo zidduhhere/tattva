@@ -1,6 +1,7 @@
-import "@fontsource/atkinson-hyperlegible-next/400.css";
-import "@fontsource/atkinson-hyperlegible-next/600.css";
-import "@fontsource-variable/baloo-2/wght.css";
+import "@fontsource/hanken-grotesk/400.css";
+import "@fontsource/lexend/400.css";
+import "@fontsource/hanken-grotesk/500.css";
+import "@fontsource/kalam/300.css";
 import "katex/dist/katex.min.css";
 import "./styles.css";
 import { createRoot } from "react-dom/client";

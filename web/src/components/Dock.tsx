@@ -1,0 +1,117 @@
+import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { announce, command, hear, useReport } from "../commands";
+import { useExplore } from "../explore";
+import type { Tool } from "../ink";
+import { pickUp, useTool } from "../tool";
+import { MicProblem, type Recording, hush, record } from "../voice";
+import { Icon } from "./Icon";
+
+const TOOLS: [Exclude<Tool, "none">, string, string][] = [
+  ["pen", "Pen", "p"], ["highlighter", "Highlighter", "h"], ["eraser", "Eraser", "e"]];
+let typing = false;             // stays open from one screen to the next
+const watching = new Set<() => void>();
+const showTyping = (open: boolean) => { typing = open; watching.forEach((changed) => changed()); };
+export const toggleTyping = () => showTyping(!typing);
+export const useTyping = () => useSyncExternalStore((changed) => { watching.add(changed); return () => watching.delete(changed); }, () => typing);
+
+/** The tools, what Tattva says back, and the actions for this screen. */
+export function Dock({ left, right }: { left?: ReactNode; right?: ReactNode }) {
+  const report = useReport();
+  const exploring = useExplore().state !== null;
+  const tool = useTool();
+  const open = useTyping();
+  const first = useRef(true);
+  const [text, setText] = useState("");
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const starting = useRef(false);
+  const box = useRef<HTMLInputElement>(null);
+
+  const showBox = (show: boolean) => { showTyping(show); if (show) box.current?.focus(); };
+  // Focus the box when it opens, but not when a new screen brings it along.
+  useEffect(() => { if (open && !first.current) box.current?.focus(); first.current = false; }, [open]);
+
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        hush();
+        recording?.cancel();
+      }
+      const writing = (event.target as Element).closest?.("input, select, textarea");
+      if (writing || event.metaKey || event.ctrlKey || event.altKey) return;
+      const picked = TOOLS.find(([, , letter]) => letter === event.key);
+      if (picked) pickUp(picked[0]);
+      if (event.key === "/") {
+        event.preventDefault();
+        showBox(true);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [recording]);
+
+  const talk = async () => {
+    if (recording) return recording.stop();
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      const started = await record();
+      setRecording(started);
+      const sound = await started.sound;
+      setRecording(null);
+      starting.current = false;
+      if (sound) await hear(sound);
+    } catch (error) {
+      announce(error instanceof MicProblem ? error.message : "Recording didn't work, so please type instead.");
+      showBox(true);
+    } finally {
+      starting.current = false;
+    }
+  };
+
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    if (!text.trim()) return;
+    void command.ask(text.trim());
+    setText("");
+  };
+
+  const choices = report.question?.choices.map(({ label }, index) => ({ label, pick: () => command.choose(index) }))
+    ?? report.examples?.map((label) => ({ label, pick: () => command.ask(label) }));
+  const answer = [report.message, report.question?.text].filter(Boolean).join(" ");
+  const talking = recording || report.heard || report.busy || answer;
+
+  return (
+    <section className="dock" aria-label="Ask Tattva">
+      <div className={talking ? "reply" : "reply is-empty"} aria-live="polite">
+        {recording && <p>Listening. Press Escape to cancel.</p>}
+        {!recording && report.heard && <p className="quiet" data-testid="heard">You asked: “{report.heard}”</p>}
+        {!recording && report.busy && !report.heard && <p className="quiet">Working out what you said…</p>}
+        {!recording && !report.busy && answer && <p data-testid="command-says">{answer}</p>}
+        {!recording && !report.busy && choices && (
+          <div className="actions">{choices.map(({ label, pick }) => <button key={label} onClick={pick}>{label}</button>)}</div>
+        )}
+        {report.understood && !report.busy && !recording && <p className="quiet understood" data-testid="understood">{report.understood}</p>}
+      </div>
+      {open && (
+        <form className="ask-row" onSubmit={send}>
+          <input ref={box} aria-label="Ask Tattva" value={text} maxLength={300} autoComplete="off" enterKeyHint="send"
+            placeholder={`Ask for something, like “${exploring ? "why does that happen?" : "show the graph"}”`} onChange={(event) => setText(event.target.value)} />
+          <button type="submit">Ask</button>
+        </form>
+      )}
+      <div className="dock-row">
+        <div className="dock-side">{left}</div>
+        <div className="toolbar" role="group" aria-label="Tools">
+          {TOOLS.map(([name, label, letter]) => (
+            <button key={name} className="tool" aria-label={label} title={`${label} (${letter.toUpperCase()})`} aria-pressed={tool === name}
+              onClick={() => pickUp(name)}><Icon name={name} /></button>
+          ))}
+          <span className="tool-gap" />
+          <button className={recording ? "talk is-live" : "talk"} aria-label={recording ? "Stop and send" : "Talk"}
+            title={recording ? "Stop and send" : "Talk"} onClick={talk}><Icon name="voice" /></button>
+        </div>
+        <div className="dock-side is-end">{right}</div>
+      </div>
+    </section>
+  );
+}

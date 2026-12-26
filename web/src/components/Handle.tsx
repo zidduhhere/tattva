@@ -82,7 +82,7 @@ export function Handle<T>(props: Props<T>) {
       onKeyDown={key}>
       {children}
       <circle className="handle-reach" cx={x} cy={y} r={26} />
-      <circle className="handle-dot" cx={x} cy={y} r={root ? 9 : 11} />
+      <circle className="handle-dot" cx={x} cy={y} r={root ? 8 : 9} />
     </g>
   );
 }

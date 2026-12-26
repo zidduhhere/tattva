@@ -1,88 +1,83 @@
 import { useEffect, useState } from "react";
 import { type LessonSummary, api } from "../api";
-import { lesson } from "../lesson";
+import { announce } from "../commands";
+import { Dock } from "../components/Dock";
+import { Drawing, type Topic } from "../components/Drawing";
+import { Title } from "../components/Hand";
+import { Icon } from "../components/Icon";
+import { Menu } from "../components/Menu";
+import { PlainPage } from "../components/Page";
+import { TopBar } from "../components/TopBar";
+import { LEARNERS } from "../learner";
 import { goTo } from "../route";
 import { unitName, when } from "../words";
 
-const LENGTHS: [string, number | null][] = [["10 minutes", 600], ["20 minutes", 1200], ["No limit", null]];
-const PATHS = [
-  { path: "factorisation", action: "Start factorising", about: "Solve an equation by splitting it into brackets.", sample: "x² − 5x + 6 = 0" },
-  { path: "discriminant", action: "Start graphs and roots", about: "Predict where a curve meets the axis before you see it.", sample: "y = x² − 2x − 3" },
+const TOPICS: [Topic, string][] = [
+  ["quadratics", "Quadratic equations"], ["geometry", "Geometry"], ["fractions", "Fractions"],
+  ["linear", "Linear equations"], ["probability", "Probability"], ["statistics", "Statistics"],
 ];
+const DRAWN_MS = 2600;          // the title and pictures are drawn first
+const TURN_MS = 2700;           // then each picture moves once, in turn
+const ROUNDS = 3;
 
-export function Home({ learner }: { learner: string }) {
-  const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
-  const [minutes, setMinutes] = useState(0);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+type Props = { learner: string; onLearner: (id: string) => void };
+
+export function Home({ learner, onLearner }: Props) {
+  const [turn, setTurn] = useState(-1);
+  const [over, setOver] = useState<Topic | null>(null);
+  const [unfinished, setUnfinished] = useState<LessonSummary | null>(null);
 
   useEffect(() => {
     let current = true;
-    api.lessons(learner).then(
-      (found) => current && setLessons(found),
-      (error: Error) => current && setProblem(error.message));
+    setUnfinished(null);
+    api.lessons(learner).then((found) => { if (current) setUnfinished(found.find(({ status }) => status !== "ended") ?? null); }, () => {});
     return () => { current = false; };
   }, [learner]);
 
-  const start = async (path: string) => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await lesson.start({ learner_id: learner, goal: "quick_revision", path, budget_s: LENGTHS[minutes]![1] });
-      goTo(`/session/${lesson.state.view!.session_id}`);
-    } catch (error) {
-      setProblem((error as Error).message);
-      setBusy(false);
-    }
-  };
+  useEffect(() => {
+    let timer = window.setTimeout(function next() {
+      setTurn((now) => now + 1);
+      timer = window.setTimeout(next, TURN_MS);
+    }, DRAWN_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const moving = turn >= 0 && turn < TOPICS.length * ROUNDS ? TOPICS[turn % TOPICS.length]![0] : null;
 
-  const open = lessons?.filter((found) => found.status !== "ended") ?? [];
+  const chosen = learner.split("-")[0] as keyof typeof LEARNERS;
   return (
-    <div className="page home">
-      <h1>What would you like to work on?</h1>
-      {problem && <p role="alert" className="problem">{problem}</p>}
-
-      {open.length > 0 && (
-        <section aria-labelledby="carry-on">
-          <h2 id="carry-on">Pick up where you stopped</h2>
-          <ul className="lesson-list">
-            {open.slice(0, 3).map((past) => (
-              <li key={past.session_id}>
-                <button className="lesson-row" onClick={() => goTo(`/session/${past.session_id}`)}>
-                  <strong>Carry on with {unitName(past.unit).toLowerCase()}</strong>
-                  <span>Last opened {when(past.updated_at)}</span>
-                  {past.sample && <span className="tag">Sample data</span>}
+    <>
+      <TopBar
+        aside={<>
+          <Menu label={`Studying as ${LEARNERS[chosen]}`} face={<><Icon name="person" /><Icon name="down" /></>}
+            items={Object.entries(LEARNERS).map(([id, name]) => ({ label: name, pick: () => onLearner(id), note: id === chosen ? "Studying now" : undefined }))} />
+          <span className="bar-gap" />
+        </>} />
+      <PlainPage className="home">
+        <h1 className="hand-title"><Title under={1}>What shall we learn today?</Title></h1>
+        <Menu label="Subject: Mathematics" face={<>Mathematics <Icon name="down" /></>}
+          items={[{ label: "Mathematics", pick: () => {}, note: "The only subject so far" }]} />
+        <ul className="topics">
+          {TOPICS.map(([topic, name], index) => {
+            const ready = topic === "quadratics";
+            return (
+              <li key={topic} style={{ "--turn": index } as React.CSSProperties}
+                onPointerEnter={() => setOver(topic)} onPointerLeave={() => setOver(null)}>
+                <button className="topic" onFocus={() => setOver(topic)} onBlur={() => setOver(null)}
+                  onClick={() => (ready ? goTo("/quadratics") : announce(`${name} isn't ready yet. Quadratic equations is.`))}>
+                  <Drawing topic={topic} playing={over ? over === topic : moving === topic} />
+                  <span className={ready ? "topic-name is-chosen" : "topic-name"}><span>{name}</span></span>
+                  {!ready && <small>Not ready yet</small>}
                 </button>
+                {ready && unfinished && (
+                  <button className="link" onClick={() => goTo(`/session/${unfinished.session_id}`)}>
+                    Carry on with {unitName(unfinished.unit).toLowerCase()} from {when(unfinished.updated_at)}</button>
+                )}
               </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section aria-labelledby="start">
-        <h2 id="start">Quick revision</h2>
-        <fieldset className="lengths">
-          <legend>How long do you have?</legend>
-          {LENGTHS.map(([label], index) => (
-            <label key={label}><input type="radio" name="length" checked={minutes === index} onChange={() => setMinutes(index)} /><span>{label}</span></label>
-          ))}
-        </fieldset>
-        <ul className="paths">
-          {PATHS.map(({ path, action, about, sample }) => (
-            <li key={path}>
-              <span className="path-sample" aria-hidden="true">{sample}</span>
-              <p>{about}</p>
-              <button className="primary" disabled={busy} onClick={() => start(path)}>{action}</button>
-            </li>
-          ))}
+            );
+          })}
         </ul>
-      </section>
-
-      <section aria-labelledby="explore">
-        <h2 id="explore">Explore an idea</h2>
-        <p>Why does a curve meet the axis twice, once, or not at all? Move it, and ask anything about it.</p>
-        <div className="actions"><button onClick={() => goTo("/explore/root_nature")}>Explore nature of roots</button></div>
-      </section>
-    </div>
+      </PlainPage>
+      <Dock />
+    </>
   );
 }

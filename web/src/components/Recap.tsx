@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { SessionView } from "../api";
 import { NATURE, cause, pretty, recapTitle } from "../words";
-import { Equation } from "./Equation";
+import { Hand, Title } from "./Hand";
 
 function answerText(kind: string, answer: unknown): string {
   if (kind === "roots") return (answer as number[]).map((root) => `x = ${root}`).join(" or ");
@@ -31,12 +31,11 @@ export function Recap({ view }: { view: SessionView }) {
   const solution = view.solution!;
   return (
     <section className="recap" aria-live="polite">
-      <h2 ref={heading} tabIndex={-1}>{recapTitle(view)}</h2>
+      <h2 ref={heading} tabIndex={-1}><Title>{recapTitle(view)}</Title></h2>
       {error && <p>{cause(error.error)}</p>}
       <div className="solution" data-testid="solution">
-        <h3>How it works</h3>
-        <ol>{solution.steps.map((step) => <li key={step}>{pretty(step)}</li>)}</ol>
-        <p className="answer">Answer: <Equation text={answerText(view.activity!.kind, solution.answer)} /></p>
+        <ol>{solution.steps.map((step) => <li key={step}><Hand>{pretty(step)}</Hand></li>)}</ol>
+        <p className="answer"><Title under={99} twice>{pretty(answerText(view.activity!.kind, solution.answer))}</Title></p>
         {solution.reason && <p>{pretty(solution.reason)}</p>}
       </div>
       {view.attempt?.assisted && <p className="quiet">You had some help on this one, so try the next on your own.</p>}

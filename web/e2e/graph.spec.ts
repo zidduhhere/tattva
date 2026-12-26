@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { RIGHT, expect, newGuest, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, pause, newGuest, startRevision, submit, test, writeLines } from "./helpers";
 
 async function openGraph(page: Page) {
   await startRevision(page);
@@ -83,13 +83,13 @@ test("the graph comes back after reopening the lesson", async ({ page }) => {
   await openGraph(page);
   await page.getByRole("slider", { name: /^Curve/ }).focus();
   await page.keyboard.press("ArrowUp");
-  await page.getByRole("button", { name: "Pause" }).click();
+  await pause(page);
   await page.getByRole("button", { name: "Carry on" }).click();
   await expect(page.getByTestId("graph-says")).toHaveText("The curve does not meet the x-axis.");
 });
 
 test("the graph waits for the prediction", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/quadratics");
   await page.getByRole("button", { name: "Start graphs and roots" }).click();
   await expect(page.getByRole("button", { name: "Show the graph" })).toBeDisabled();
   await expect(page.getByText("Make your prediction first")).toBeVisible();
@@ -117,8 +117,8 @@ test("dragging works by touch and does not scroll the page", async ({ browser })
 
 test("tab reaches the curve and then its roots", async ({ page }) => {
   await openGraph(page);
-  await page.getByRole("button", { name: "Change c, now 6" }).focus();
-  for (const name of [/^Curve/, /^Root at 2/, /^Root at 3/]) {
+  await page.getByRole("slider", { name: /^Curve/ }).focus();
+  for (const name of [/^Root at 2/, /^Root at 3/]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("slider", { name })).toBeFocused();
   }

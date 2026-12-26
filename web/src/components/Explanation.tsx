@@ -16,7 +16,7 @@ export function Explanation({ unit }: { unit: string }) {
 
   return (
     <section className="explanation" aria-label="Explanation">
-      <h2>{unitName(unit)}</h2>
+      <h2 className="hand-heading">{unitName(unit)}</h2>
       {problem && <p role="alert" className="problem">{problem}</p>}
       {page && <p>{pretty(page.explanation)}</p>}
       {page?.worked_example && (
