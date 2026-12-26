@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { announce, command, hear, useReport } from "../commands";
+import { command, useReport } from "../commands";
 import { useExplore } from "../explore";
 import type { Tool } from "../ink";
 import { useLesson } from "../lesson";
+import { end, mute, start, useLive } from "../live";
 import { pickUp, useTool } from "../tool";
-import { MicProblem, type Recording, hush, record, useSaying } from "../voice";
+import { hush, useSaying } from "../voice";
 import { Icon } from "./Icon";
 
 const TOOLS: [Exclude<Tool, "none">, string, string][] = [
@@ -32,8 +33,7 @@ export function Dock({ waiting }: { waiting?: string }) {
   const open = useTyping();
   const first = useRef(true);
   const [text, setText] = useState("");
-  const [recording, setRecording] = useState<Recording | null>(null);
-  const starting = useRef(false);
+  const live = useLive();
   const box = useRef<HTMLInputElement>(null);
 
   const showBox = (show: boolean) => { showTyping(show); if (show) box.current?.focus(); };
@@ -42,10 +42,7 @@ export function Dock({ waiting }: { waiting?: string }) {
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        hush();
-        recording?.cancel();
-      }
+      if (event.key === "Escape") hush();
       const writing = (event.target as Element).closest?.("input, select, textarea");
       if (writing || event.metaKey || event.ctrlKey || event.altKey) return;
       const picked = TOOLS.find(([, , letter]) => letter === event.key);
@@ -57,25 +54,11 @@ export function Dock({ waiting }: { waiting?: string }) {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [recording]);
+  }, []);
 
   const talk = async () => {
-    if (recording) return recording.stop();
-    if (starting.current) return;
-    starting.current = true;
-    try {
-      const started = await record();
-      setRecording(started);
-      const sound = await started.sound;
-      setRecording(null);
-      starting.current = false;
-      if (sound) await hear(sound);
-    } catch (error) {
-      announce(error instanceof MicProblem ? error.message : "Recording didn't work, so please type instead.");
-      showBox(true);
-    } finally {
-      starting.current = false;
-    }
+    if (live.state !== "off") return end();
+    if (!(await start())) showBox(true);
   };
 
   const send = (event: FormEvent) => {
@@ -101,7 +84,7 @@ export function Dock({ waiting }: { waiting?: string }) {
   return (
     <section className="dock" aria-label="Ask Tattva">
       <div className="subtitle" aria-live="polite">
-        {recording ? <p><span>Listening. Press Escape to cancel.</span></p> : <>
+        {live.words ? <p className="hearing" data-testid="hearing" aria-hidden="true"><span>{live.words}</span></p> : <>
           {shown && report.heard && <p className="quiet" data-testid="heard"><span>You: {report.heard}</span></p>}
           {shown && report.busy && !report.heard && <p className="quiet"><span>Working out what you said…</span></p>}
           {!report.busy && line && <p data-testid="command-says"><Said text={line} /></p>}
@@ -123,8 +106,14 @@ export function Dock({ waiting }: { waiting?: string }) {
               onClick={() => pickUp(name)}><Icon name={name} /></button>
           ))}
           <span className="tool-gap" />
-          <button className={recording ? "talk is-live" : "talk"} aria-label={recording ? "Stop and send" : "Talk"}
-            title={recording ? "Stop and send" : inLesson ? "Talk: “check my work”, “give me a hint”, “show the graph”" : "Talk"} onClick={talk}><Icon name="voice" /></button>
+          <button className={live.state === "off" ? "talk" : `talk is-live${live.words ? " is-hearing" : ""}`}
+            aria-label={live.state === "off" ? "Talk" : "End the conversation"}
+            title={live.state !== "off" ? "End the conversation" : inLesson ? "Talk: “check my work”, “give me a hint”, “show the graph”" : "Talk"}
+            onClick={talk}><Icon name="voice" /></button>
+          {live.state === "on" && (
+            <button className="mute" aria-label={live.muted ? "Unmute" : "Mute"} title={live.muted ? "Unmute" : "Mute"}
+              onClick={() => mute(!live.muted)}><Icon name={live.muted ? "muted" : "microphone"} /></button>
+          )}
         </div>
     </section>
   );

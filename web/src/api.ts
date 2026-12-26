@@ -90,15 +90,6 @@ export async function request<T>(method: string, url: string, body?: unknown, si
   return reply.status === 204 ? (undefined as T) : reply.json();
 }
 
-/** Send a recording and get the words back. Refusals carry a code, not a sentence. */
-async function transcribe(sound: Blob): Promise<string> {
-  const form = new FormData();
-  form.append("audio", sound, "speech");
-  const reply = await fetch("/api/harness/transcribe", { method: "POST", body: form }).catch(() => null);
-  if (reply?.ok) return (await reply.json()).text;
-  throw new ApiError(reply?.status ?? 0, (await reply?.json().catch(() => null))?.detail ?? "speech_unavailable");
-}
-
 /** Send a picture of handwriting and get its lines back. */
 async function read(picture: Blob): Promise<string[]> {
   const form = new FormData();
@@ -135,7 +126,6 @@ export const api = {
   solution: (attempt: string) => post<SessionView>(`/attempts/${attempt}/solution`),
   explanationOpened: (attempt: string) => post<void>(`/attempts/${attempt}/explanation-opened`),
   unit: (id: string) => get<UnitPage>(`/units/${id}`),
-  transcribe,
   read,
   plan: (text: string, context: PlanContext) => request<PlanReply>("POST", "/api/harness/plan", { text, context }),
   page: (body: Wish & { unfinished: { unit: string; when: string } | null; next: string | null }) => request<{ says: string }>("POST", "/api/composer/page", body),

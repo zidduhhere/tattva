@@ -193,7 +193,7 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
 .dock { position: fixed; inset: auto 0 0; z-index: 3; display: grid; justify-items: center; gap: .75rem; padding: 0 1.75rem 1.5rem; pointer-events: none; }
 .dock > :not(.subtitle) { pointer-events: auto; }
 .toolbar, .ask-row { background: #fff; box-shadow: 0 0 0 1px rgb(22 23 28 / .06), 0 10px 28px -10px rgb(22 23 28 / .3); }
-.toolbar { display: flex; align-items: center; gap: .15rem; padding: .35rem .4rem .35rem .5rem; border-radius: 3rem; }
+.toolbar { position: relative; display: flex; align-items: center; gap: .15rem; padding: .35rem .4rem .35rem .5rem; border-radius: 3rem; }
 .tool { width: 2.75rem; height: 2.45rem; min-height: 0; padding: 0; border: 0; display: grid; place-items: center; background: transparent; }
 .tool .icon { translate: 0 -.12rem; width: 1.45rem; height: 1.45rem; }
 .tool { position: relative; }
@@ -208,7 +208,14 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
 .talk { width: 2.55rem; height: 2.55rem; min-height: 0; padding: 0; display: grid; place-items: center; background: var(--ink); color: #fff; }
 .talk .icon { width: 1.2rem; height: 1.2rem; }
 .talk:hover:not(:disabled) { background: #35384a; }
-.talk.is-live { background: var(--marking); border-color: var(--marking); }
+.talk.is-live, .talk.is-live:hover:not(:disabled) { background: var(--pen); border-color: var(--pen); }
+/* it lies behind the toolbar's right end and slides out from there */
+.mute { position: absolute; left: calc(100% + .55rem); z-index: -1; width: 2.55rem; height: 2.55rem; min-height: 0; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(22 23 28 / .06), 0 10px 28px -10px rgb(22 23 28 / .3); }
+.mute:hover:not(:disabled) { background: #fff; }
+.mute .icon { width: 1.25rem; height: 1.25rem; }
+.mute[aria-label="Unmute"] { color: var(--marking); }
+.subtitle .hearing { color: var(--pen); }
 /* what Tattva says: plain words on a strip of paper, so ink and graphs behind them don't get in the way */
 .subtitle { max-width: 46rem; display: grid; justify-items: center; gap: .35rem; text-align: center; text-wrap: balance; font-size: 1.25rem; line-height: 1.6; --hand: 1.3rem; pointer-events: none; }
 .subtitle p > span { padding: .12em .45em; border-radius: .3em; background: rgb(253 253 254 / .92); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -269,7 +276,9 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
   .drawing .late, .topic-name { animation: appear .4s calc(1.4s + var(--turn) * .16s) both; }
   .topic-name.is-chosen::before { animation: swipe .45s 2.1s ease-out both; }
   .mark { animation: write .25s ease-out both; }
-  .talk.is-live .icon { animation: listen .9s ease-in-out infinite alternate; }
+  .mute { animation: come-out .32s cubic-bezier(.2, .8, .3, 1); }
+  @keyframes come-out { from { translate: calc(-100% - .55rem); } }
+  .talk.is-hearing .icon { animation: listen .9s ease-in-out infinite alternate; }
   @keyframes write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -10% -20% 0); } }
   @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes appear { from { opacity: 0; } }

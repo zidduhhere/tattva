@@ -1,6 +1,6 @@
 /** Joins the command bar and the buttons to the handlers. */
 import { useSyncExternalStore } from "react";
-import { ApiError, type PlanContext, api } from "./api";
+import { type PlanContext, api } from "./api";
 import { UNIT, explore } from "./explore";
 import { handlers } from "./handlers";
 import { lesson } from "./lesson";
@@ -47,26 +47,12 @@ export const command = new Commander(
 /** Tell the student something that did not come from a request. */
 export const announce = (message: string) => show({ ...QUIET, message });
 
-const NOT_HEARD: Record<string, string> = {
-  no_speech: "I didn't hear anything. Try again, a little closer to the microphone.",
-  bad_audio: "That recording couldn't be read. Try again, or type it.",
-  too_long: "That was over a minute. Try a shorter request.",
-  speech_unavailable: "Speech isn't working right now, so please type instead.",
-};
-
-/** A spoken request is answered aloud as well as on screen. */
-export async function hear(sound: Blob) {
-  show({ ...QUIET, busy: true });
-  let text: string;
-  try {
-    text = await api.transcribe(sound);
-  } catch (error) {
-    return announce(NOT_HEARD[(error as ApiError).message] ?? NOT_HEARD.speech_unavailable!);
-  }
-  if (!text) return announce(NOT_HEARD.no_speech!);
+/** A spoken request is answered aloud as well as on screen, unless the student is talking again. */
+export async function hear(text: string, talking: () => boolean) {
   await command.ask(text);
+  if (report.heard !== text || report.examples || talking() || !canSpeak()) return;     // `examples`: it wasn't understood
   const answer = [report.message, report.question?.text].filter(Boolean).join(" ");
-  if (answer && canSpeak()) speak(answer);
+  if (answer) speak(answer);
 }
 
 export const press = <T extends ToolName>(tool: T, args: Args[T]) => void command.press(tool, args);
