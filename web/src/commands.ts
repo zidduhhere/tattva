@@ -21,7 +21,7 @@ const show = (next: Report) => {
 };
 
 export const command = new Commander(
-  (text) => api.plan(text, context()), handlers, () => lesson.state.view?.attempt?.id ?? null, show,
+  (text, done) => api.plan(text, { ...context(), done: done.map((step) => ({ ...step, result: step.result.slice(0, 600) })) }), handlers, () => lesson.state.view?.attempt?.id ?? null, show,
   () => (explore.now.state ? ["Why does that happen?", "Explain this using cricket", "Show me another example"] : lesson.state.view ? EXAMPLES : STARTERS),
   () => lesson.explanationOpened());
 /** Tell the student something that did not come from a request. */

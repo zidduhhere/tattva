@@ -20,6 +20,8 @@ class LessonStore {
   state = EMPTY;
   /** Set by the open question: sends what is on the page to be marked, and says what happened. */
   check: (() => Promise<string>) | null = null;
+  /** Whether the student has written anything for it. */
+  begun: (() => boolean) | null = null;
   private listeners = new Set<() => void>();
   private unsaved: { draft?: unknown; layout?: unknown } = {};
   private saveTimer: ReturnType<typeof setTimeout> | undefined;

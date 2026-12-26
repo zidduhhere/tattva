@@ -77,7 +77,6 @@ export async function start(): Promise<boolean> {
     const page = watch((note) => { awake(); socket.send(JSON.stringify(note)); });
     later(page.stop);
 
-    let turn = Promise.resolve();
     let interrupting = "";                    // what Tattva was saying when it heard something
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data) as Message;
@@ -102,7 +101,8 @@ export async function start(): Promise<boolean> {
       set({ words: message.type === "words" ? message.text : "" });
       if (message.type !== "said") return;
       if (message.reply?.saw) page.answered();
-      turn = turn.then(() => (over ? undefined : hear(message.text, message.reply ?? null, () => over || now.words !== "")));
+      // Not queued: "stop" must not wait for a longer request to finish. A new request ends the one before it.
+      if (!over) void hear(message.text, message.reply ?? null, () => over || now.words !== "");
     };
 
     const pieces = new AudioWorkletNode(sound, "microphone", { numberOfOutputs: 0 });

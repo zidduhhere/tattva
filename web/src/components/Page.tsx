@@ -1,6 +1,7 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MOST_STROKES, type Point, type Stroke, hits, outline, simplify } from "../ink";
 import { useTool } from "../tool";
+import { Rings } from "./Written";
 
 export const DOT = 24;                      // the page's dots, and the graph's grid
 const [WIDE, NARROW] = [1440, 720];         // page units; a narrow page puts the graph below the working
@@ -122,6 +123,7 @@ export function Page({ ink, onDraw, onErase, children }: Ink & { children?: Reac
         {...pen}>
         {children}
         {drawn}
+        <Rings />
       </div>
     </div>
   );

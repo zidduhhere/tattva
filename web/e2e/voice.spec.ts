@@ -1,5 +1,5 @@
 import { type Page, type WebSocketRoute, chromium } from "@playwright/test";
-import { RIGHT, expect, newGuest, pick, startRevision, submit, test, voice, writeLines } from "./helpers";
+import { RIGHT, expect, modelTakes, newGuest, noModels, pick, startRevision, step, submit, test, voice, writeLines } from "./helpers";
 
 test("a missing microphone moves the student to the text box", async ({ page }) => {
   await page.addInitScript(() => {
@@ -25,6 +25,7 @@ async function conversation(baseURL: string, use: (page: Page, harness: Harness)
       localStorage.setItem("tattva.learner", id);
       speechSynthesis.speak = (words) => { (window as unknown as { fallback: string }).fallback = words.text; };
     }, newGuest());
+    await noModels(page);
     await page.routeWebSocket("**/api/harness/listen", (socket) => {
       harness.socket = socket;
       harness.say = (message) => socket.send(JSON.stringify(message));
@@ -287,5 +288,34 @@ test("nothing is shared once the conversation has ended", async ({ baseURL }) =>
     await page.mouse.up();
     await page.waitForTimeout(500);
     expect(harness.notes).toEqual([]);
+  });
+});
+
+test("a spoken request goes on step by step, and only its answer is spoken", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    harness.say({ type: "started" });
+    await expect.poll(() => harness.notes.length).toBe(1);
+    const { attempt_id } = JSON.parse(harness.notes[0]!).screen;
+    const told = await modelTakes(page, { says: "I've put the steps beside the question." });
+    harness.say({ type: "said", text: "explain this skill and tell me when it's there", reply: { reason: null, says: "", helps: false, understood_by: "cloud_large", tried: [],
+      attempt_id, ...step("explain_unit", { unit: "root_solving" }, "tell them") } });
+    await expect(page.getByTestId("command-says")).toContainText("I've put the steps beside the question.");
+    expect(told[0]!.context.done).toMatchObject([{ tool: "explain_unit", ok: true }]);
+    await expect.poll(() => harness.said[0]).toBe("I've put the steps beside the question.");
+  });
+});
+
+test("saying pause ends a longer request at once", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    harness.say({ type: "started" });
+    await expect.poll(() => harness.notes.length).toBe(1);
+    const { attempt_id } = JSON.parse(harness.notes[0]!).screen;
+    let asked = false;
+    await page.route("**/api/harness/plan", async (route) => { asked = true; await new Promise((resolve) => setTimeout(resolve, 8000)); await route.abort().catch(() => {}); });
+    const reply = { reason: null, says: "", helps: false, tried: [], attempt_id };
+    harness.say({ type: "said", text: "explain this and then help me", reply: { ...reply, understood_by: "cloud_large", ...step("explain_unit", { unit: "root_solving" }, "help") } });
+    await expect.poll(() => asked).toBe(true);
+    harness.say({ type: "said", text: "pause", reply: { ...reply, understood_by: "phrase", ...step("pause_session", {}) } });
+    await expect(page.getByRole("heading", { name: /paused/i })).toBeVisible({ timeout: 2000 });
   });
 });

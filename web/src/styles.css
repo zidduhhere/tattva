@@ -100,7 +100,7 @@ html { scroll-padding-block: 5rem 9.5rem; }
 .is-rubbed { opacity: .2; }
 
 /* ---- handwriting ---- */
-.hand, .hand-title, .hand-heading, .said, .hints, .solution { font-family: var(--hand-font); font-weight: 300; font-size: var(--hand); line-height: 1.45; }
+.hand, .hand-title, .hand-heading, .said, .hints, .solution, .tattva-note { font-family: var(--hand-font); font-weight: 300; font-size: var(--hand); line-height: 1.45; }
 .hand-title { color: var(--pen); font-size: calc(var(--hand) * 1.4); line-height: 1.25; text-wrap: balance; }
 .hand-title:focus-visible { outline: none; }
 .hand-heading { color: var(--pen); font-size: calc(var(--hand) * 1.2); }
@@ -131,6 +131,8 @@ html { scroll-padding-block: 5rem 9.5rem; }
 .said { color: var(--pen); }
 .said:empty { display: none; }
 .hints { display: grid; gap: 12px; color: var(--pen); }
+.tattva-note { display: grid; gap: 10px; align-content: start; color: var(--pen); }
+.rings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--marking); stroke-width: 3; stroke-linecap: round; }
 .recap { display: grid; gap: 20px; }
 .recap h2 { font-family: var(--hand-font); font-weight: 300; font-size: calc(var(--hand) * 1.3); color: var(--pen); }
 .recap h2:focus-visible { outline: none; }
@@ -274,6 +276,7 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
 @media (prefers-reduced-motion: no-preference) {
   .word { animation: write .3s linear both; }
   .underlined svg path { animation: swipe .4s ease-out both; }
+  .rings path { stroke-dasharray: 1; animation: draw .6s ease-out both; }
   .drawing [pathlength] { stroke-dasharray: 1; animation: draw 1.1s calc(.5s + var(--turn) * .16s) ease-in-out both; }
   .drawing .late, .topic-name { animation: appear .4s calc(1.4s + var(--turn) * .16s) both; }
   .topic-name.is-chosen::before { animation: swipe .45s 2.1s ease-out both; }

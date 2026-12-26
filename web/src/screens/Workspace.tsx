@@ -13,6 +13,7 @@ import { Notice } from "../components/Notice";
 import { Recap } from "../components/Recap";
 import { TopBar } from "../components/TopBar";
 import { WorkingEditor } from "../components/WorkingEditor";
+import { Note } from "../components/Written";
 import { isWorking, picture, workBottom } from "../ink";
 import { lesson, useLesson } from "../lesson";
 import { endMessage, endTitle, nudge, pretty, recapTitle } from "../words";
@@ -162,11 +163,13 @@ function OpenLesson({ view }: { view: SessionView }) {
     if (!after || lesson.state.problem) return lesson.state.problem ?? "";
     return after.phase === "recap" ? `${recapTitle(after)}. ${NEXT}` : nudge(after);
   };
-  const latest = useRef(submit);
-  latest.current = submit;
+  const begun = ink.length > 0 || (typed ? (draft as string[]).some((line) => line.trim()) : Object.keys(draft).length > 0);
+  const latest = useRef({ submit, begun });
+  latest.current = { submit, begun };
   useEffect(() => {
-    lesson.check = () => latest.current();
-    return () => { lesson.check = null; };
+    lesson.check = () => latest.current.submit();
+    lesson.begun = () => latest.current.begun;
+    return () => { lesson.check = lesson.begun = null; };
   }, []);
 
   const [areaHeight, setAreaHeight] = useState(ROOM_TO_WORK);
@@ -238,6 +241,7 @@ function OpenLesson({ view }: { view: SessionView }) {
         <aside className="column" aria-label="Graph and help">
           {graph === "beside" && <GraphPanel />}
           {explanation && <Explanation unit={explanation} />}
+          <Note attempt={attempt.id} />
         </aside>
       </Page>
       <p className="aside">

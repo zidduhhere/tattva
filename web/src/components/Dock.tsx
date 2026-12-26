@@ -88,6 +88,7 @@ export function Dock({ waiting }: { waiting?: string }) {
       <div className="subtitle" aria-live="polite">
         {live.words ? <p className="hearing" data-testid="hearing" aria-hidden="true"><span>{live.words}</span></p> : <>
           {shown && report.heard && <p className="quiet" data-testid="heard"><span>You: {report.heard}</span></p>}
+          {shown && report.busy && report.heard && report.message && <p data-testid="doing"><span>{report.message}</span></p>}
           {shown && report.busy && !report.heard && <p className="quiet"><span>Working out what you said…</span></p>}
           {!report.busy && line && <p data-testid="command-says"><Said text={line} /></p>}
           {!report.busy && choices && (

@@ -2,11 +2,16 @@ import { type Page, test as base } from "@playwright/test";
 
 export const newGuest = () => `guest-${Math.random().toString(36).slice(2, 12)}`;
 
+/** Known phrases only: these tests must not depend on a model, or use up its requests. */
+export const noModels = (page: Page) =>
+  page.route("**/api/harness/plan", (route) => route.continue({ url: `${route.request().url()}?models=false` }));
+
 /** Every test gets its own fictional guest, so tests can run side by side. */
 export const test = base.extend<{ guest: string }>({
   guest: [async ({ page }, use) => {
     const id = newGuest();
     await page.addInitScript((learner) => localStorage.setItem("tattva.learner", learner), id);
+    await noModels(page);
     await use(id);
   }, { auto: true }],
 });
@@ -60,6 +65,19 @@ export async function modelSays(page: Page, reply: object) {
   await page.route("**/api/harness/plan", (route) => route.fulfill({
     json: { outcome: "talk", reason: null, actions: [], says: "", helps: false, understood_by: "cloud_large", tried: [], ...reply } }), { times: 1 });
 }
+
+/** Answer one request step by step, and keep what the model was told each time. */
+export async function modelTakes(page: Page, ...replies: object[]) {
+  const told: { text: string; context: { done?: { tool: string; ok: boolean; result: string }[]; shown: string[] } }[] = [];
+  await page.route("**/api/harness/plan", (route) => {
+    told.push(route.request().postDataJSON());
+    return route.fulfill({ json: { outcome: "talk", reason: null, actions: [], says: "", helps: false, understood_by: "cloud_large", tried: [], then: null, ...replies[told.length - 1] } });
+  }, { times: replies.length });
+  return told;
+}
+
+export const step = (tool: string, args: object, then: string | null = null) =>
+  ({ outcome: "plan", actions: [{ id: "a1", tool, args }], then });
 
 /** Stand in for the natural voice: remembers each sentence, and plays silence that lasts `seconds`. */
 export async function voice(page: Page, seconds = 0.05): Promise<string[]> {

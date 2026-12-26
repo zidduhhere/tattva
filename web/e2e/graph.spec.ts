@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { RIGHT, expect, pause, pick, say, newGuest, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, pause, pick, say, newGuest, noModels, startRevision, submit, test, writeLines } from "./helpers";
 
 async function openGraph(page: Page) {
   await startRevision(page);
@@ -108,6 +108,7 @@ test("dragging works by touch and does not scroll the page", async ({ browser })
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await page.addInitScript((id) => localStorage.setItem("tattva.learner", id), newGuest());
+  await noModels(page);
   await openGraph(page);
   const { x, y, unit } = await grip(page, /^Curve/);
   const before = await page.evaluate(() => scrollY);

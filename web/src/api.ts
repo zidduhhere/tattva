@@ -1,7 +1,7 @@
 /** Types and calls for the learning service. One function per route. */
 
 import type { Controls } from "./maths";
-import type { Exam, PlanReply, Strategy, Topic } from "./orchestrator";
+import type { Exam, PlanReply, Step, Strategy, Topic } from "./orchestrator";
 import type { Event, Reply, Scene } from "./segment";
 
 export type Goal = "quick_revision" | "doubt_resolution" | "learn";
@@ -59,10 +59,10 @@ export type UnitPage = {
 
 export type Turn = { student: string; tattva: string; talked: boolean };
 
-/** All the harness is told: what is on screen and what was just said, never the student's name or working. */
+/** What the harness is told with a request: what is on screen, what was just said, and what has been done for it so far. */
 export type PlanContext = {
   attempt_id: string | null; learner_id: string; shown: string[]; recent: Turn[]; unit: string | null; phase: string | null;
-  selection: { id: string; type: string } | null; components: { id: string; type: string }[]; available_tools: string[];
+  selection: { id: string; type: string } | null; components: { id: string; type: string }[]; available_tools: string[]; done?: Step[];
 };
 
 export class ApiError extends Error {

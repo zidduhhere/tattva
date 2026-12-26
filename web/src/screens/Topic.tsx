@@ -4,6 +4,7 @@ import { press } from "../commands";
 import { Dock } from "../components/Dock";
 import { Page } from "../components/Page";
 import { TopBar } from "../components/TopBar";
+import { Note } from "../components/Written";
 import { MOST_STROKES, type Stroke } from "../ink";
 import { hush } from "../voice";
 import { useWish } from "../wish";
@@ -22,7 +23,9 @@ export function Topic() {
       <TopBar title="Quadratic equations" undo={{ back: past.length > 0, forward: future.length > 0, onBack: back, onForward: forward }}
         more={[{ label: "Carry on", pick: () => press("resume_session", { when: "latest" }) }]} />
       <Page ink={ink} onDraw={(stroke) => change((before) => [...before, stroke])}
-        onErase={(ids) => change((before) => before.filter(({ id }) => !ids.includes(id)))} />
+        onErase={(ids) => change((before) => before.filter(({ id }) => !ids.includes(id)))}>
+        <Note attempt={null} />
+      </Page>
       <Dock waiting={problem ?? says} />
     </>
   );

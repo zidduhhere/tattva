@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "./api";
 import { handlers as appHandlers } from "./handlers";
-import { type Action, Cannot, Commander, type Handlers, type PlanReply, type Report, run } from "./orchestrator";
+import { type Action, Cannot, Commander, type Handlers, type PlanReply, type Report, type Step, run } from "./orchestrator";
 
 const action = (id: string, tool: string, args: object = {}) => ({ id, tool, args }) as Action;
 const OPENING = [
@@ -130,6 +130,143 @@ test("says how a request was understood", async () => {
   const quick = commander({ actions: [action("a1", "undo")], tried: [{ by: "phrase", ms: 0, result: "matched" }] }, fakes());
   await quick.command.ask("undo");
   expect(quick.last().understood).toBe("Understood from a known phrase in under 1 ms");
+});
+
+const step = (tool: string, args: object = {}, then: string | null = null): PlanReply =>
+  ({ ...TALK, outcome: "plan", says: "", actions: [action("a1", tool, args)], then });
+const taken = (plan: ReturnType<typeof commander>["plan"], call: number) => (plan.mock.calls as unknown as [string, Step[]][])[call]![1];
+
+test("each step is chosen after seeing what the last one really did", async () => {
+  const handlers = fakes({ set_coefficient: vi.fn(async () => ({ says: "Now it never meets the axis." })) });
+  const { command, plan, last } = commander({}, handlers);
+  plan.mockResolvedValueOnce(step("show_graph", { source: null, position: "beside" }, "change the last number"))
+    .mockResolvedValueOnce(step("set_coefficient", { coefficient: "c", from_value: null, value: 9 }, "say what changed"))
+    .mockResolvedValueOnce({ ...TALK, says: "The two crossings disappear." });
+  await command.ask("compare it with 9 at the end");
+  expect(taken(plan, 0)).toEqual([]);
+  expect(taken(plan, 1)).toEqual([{ tool: "show_graph", args: { source: null, position: "beside" }, ok: true, result: "Here's the graph.", then: "change the last number" }]);
+  expect(taken(plan, 2).map(({ result }) => result)).toEqual(["Here's the graph.", "Now it never meets the axis."]);
+  expect(last()).toMatchObject({ busy: false, message: "The two crossings disappear.", talked: true });
+});
+
+test("a step that fails goes back to the model, which can find another way", async () => {
+  const handlers = fakes({ point_at: vi.fn().mockRejectedValueOnce(new Cannot("The graph isn't open.")).mockResolvedValue({ says: "" }) });
+  const { command, plan, last } = commander({}, handlers);
+  plan.mockResolvedValueOnce(step("point_at", { target: "roots", line: null }))        // it thought this was everything
+    .mockResolvedValueOnce(step("show_graph", { source: null, position: "beside" }, "point at the roots"))
+    .mockResolvedValueOnce(step("point_at", { target: "roots", line: null }, "say what they are"))
+    .mockResolvedValueOnce({ ...TALK, says: "These are the roots." });
+  await command.ask("where are the roots");
+  expect(taken(plan, 1)[0]).toMatchObject({ ok: false, result: "The graph isn't open." });
+  expect(last().message).toBe("These are the roots.");
+});
+
+test("a request stops at once when the student does something else", async () => {
+  const handlers = fakes();
+  const { command, plan } = commander({}, handlers);
+  let answer!: (reply: PlanReply) => void;
+  plan.mockResolvedValueOnce(step("show_graph", { source: null, position: "beside" }, "more"))
+    .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  const asked = command.ask("do a lot of things");
+  await vi.waitFor(() => expect(plan).toHaveBeenCalledTimes(2));
+  await command.press("pause_session", {});
+  answer(step("request_hint"));
+  await asked;
+  expect(handlers.pause_session).toHaveBeenCalledTimes(1);
+  expect(handlers.request_hint).not.toHaveBeenCalled();
+});
+
+test("a new request waits only for the action being done, not for the rest of the last one", async () => {
+  const order: string[] = [];
+  let finish!: () => void;
+  const handlers = fakes({
+    show_graph: vi.fn(() => new Promise<{ says: string }>((resolve) => { order.push("graph starts"); finish = () => { order.push("graph ends"); resolve({ says: "" }); }; })),
+    request_hint: vi.fn(async () => { order.push("hint"); return { says: "A hint." }; }),
+    pause_session: vi.fn(async () => { order.push("paused"); return { says: "Paused." }; }) });
+  const { command, plan } = commander({}, handlers);
+  const first = command.answered("a lot", { ...step("show_graph", { source: null, position: "beside" }, "more"), attempt_id: "one" });
+  await vi.waitFor(() => expect(order).toEqual(["graph starts"]));
+  const second = command.answered("a hint", { ...step("request_hint"), understood_by: "phrase", attempt_id: "one" });
+  await command.answered("pause", { ...step("pause_session"), understood_by: "phrase", attempt_id: "one" });
+  expect(order).toEqual(["graph starts", "paused"]);          // leaving waits for nothing
+  finish();
+  await Promise.all([first, second]);
+  expect(order).toEqual(["graph starts", "paused", "graph ends", "hint"]);
+  expect(plan).not.toHaveBeenCalled();
+});
+
+test("a step may move to another question without ending the request, but the student moving on does", async () => {
+  const { command, world, plan, last } = commander({}, fakes({ next_activity: vi.fn(async () => { world.attempt = "two"; return { says: "Here's the next question." }; }) }));
+  plan.mockResolvedValueOnce(step("next_activity", {}, "encourage them")).mockResolvedValueOnce({ ...TALK, says: "Take your time." });
+  await command.ask("give me another and cheer me on");
+  expect(last().message).toBe("Take your time.");
+  plan.mockResolvedValueOnce(step("undo", {}, "more")).mockImplementationOnce(async () => { world.attempt = "three"; return step("request_hint"); });
+  await command.ask("undo and then something");
+  expect(last().message).toContain("moved on");
+});
+
+test("a request cannot go on for ever", async () => {
+  const handlers = fakes();
+  const { command, plan, last } = commander(step("undo", {}, "again"), handlers);
+  await command.ask("undo everything for ever");
+  expect(plan.mock.calls.length).toBeLessThanOrEqual(8);
+  expect(last()).toMatchObject({ busy: false });
+});
+
+test("when the rest can't be worked out, what was done is said, and that it isn't everything", async () => {
+  const { command, plan, last } = commander({}, fakes());
+  plan.mockResolvedValueOnce(step("show_graph", { source: null, position: "beside" }, "more")).mockRejectedValueOnce(new ApiError(0, ""));
+  await command.ask("draw it and more");
+  expect(last().message).toBe("Here's the graph. If you wanted more, ask me again in a minute.");
+});
+
+test("what the marker found is always said, whatever the model adds", async () => {
+  const handlers = fakes({ check_work: vi.fn(async () => ({ says: "Line 3 doesn't follow." })) });
+  const { command, plan, last } = commander({}, handlers);
+  plan.mockResolvedValueOnce(step("check_work", {}, "help")).mockResolvedValueOnce({ ...TALK, says: "What happened to the sign?" });
+  await command.ask("check it and help me");
+  expect(last().message).toBe("Line 3 doesn't follow. What happened to the sign?");
+  plan.mockResolvedValueOnce(step("check_work", {}, "help")).mockResolvedValueOnce({ ...TALK, says: "" });
+  await command.ask("check it and help me");
+  expect(last().message).toBe("Line 3 doesn't follow.");
+});
+
+test("a request that ends without an answer says how its last step went", async () => {
+  const { command, plan, last } = commander({}, fakes({ undo: vi.fn(async () => ({ says: "Undone." })) }));
+  plan.mockResolvedValueOnce(step("undo", {}, "draw it")).mockResolvedValueOnce(step("show_graph", { source: null, position: "beside" }));
+  await command.ask("undo that and draw it");
+  expect(last().message).toBe("Here's the graph.");
+});
+
+test("help that costs something is said even when the model doesn't mention it", async () => {
+  const handlers = fakes({ show_graph: vi.fn(async () => ({ says: "Here's the graph.", cost: "This question now counts as done with help." })) });
+  const { command, plan, last } = commander({}, handlers);
+  plan.mockResolvedValueOnce(step("show_graph", { source: null, position: "beside" }, "talk")).mockResolvedValueOnce({ ...TALK, says: "Two crossings." });
+  await command.ask("talk me through the graph");
+  expect(last().message).toBe("Two crossings. This question now counts as done with help.");
+  plan.mockResolvedValueOnce(step("show_graph", { source: null, position: "beside" }));
+  await command.ask("the graph please");
+  expect(last().message).toBe("Here's the graph. This question now counts as done with help.");
+});
+
+test("a request goes on after the student has said which one they mean", async () => {
+  const handlers = fakes({ set_coefficient: vi.fn(twoSixes) as never });
+  const { command, plan, last } = commander({}, handlers);
+  plan.mockResolvedValueOnce(step("set_coefficient", { coefficient: null, from_value: 6, value: 4 }, "say what changed"))
+    .mockResolvedValueOnce({ ...TALK, says: "It moved down." });
+  await command.ask("change the six to four and tell me what happens");
+  await command.choose(1);
+  expect(taken(plan, 1)).toMatchObject([{ tool: "set_coefficient", args: { coefficient: "c" }, ok: true, result: "Changed c." }]);
+  expect(last().message).toBe("It moved down.");
+});
+
+test("a note that teaches is recorded as help before it is written", async () => {
+  const handlers = fakes();
+  const { command, helped, plan } = commander({}, handlers);
+  plan.mockResolvedValueOnce({ ...step("write_on_page", { lines: ["Set each bracket to zero."], stays: false }), helps: true });
+  helped.mockRejectedValueOnce(new Error("offline"));
+  await command.ask("write the steps");
+  expect(handlers.write_on_page).not.toHaveBeenCalled();
 });
 
 test("offers examples when nothing was understood, and says when the harness is down", async () => {

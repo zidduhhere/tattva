@@ -4,7 +4,9 @@ import { UNIT, explore } from "./explore";
 import { currentLearner } from "./learner";
 import { lesson } from "./lesson";
 import { type Coefficient, type Coeffs, describe, equationText } from "./maths";
+import { note } from "./note";
 import { Cannot, type Handlers, type Topic } from "./orchestrator";
+import { pointAt } from "./point";
 import { goTo } from "./route";
 import { fill, showing, statement } from "./segment";
 import { keepSign, matchCoefficient, minus, nameOf } from "./targets";
@@ -179,8 +181,8 @@ export const handlers: Handlers = {
     const alone = lesson.state.view?.attempt?.assisted === false;
     await openGraph(position);
     const { view, history } = lesson.state;
-    const cost = alone && view!.attempt!.assisted ? " This question now counts as done with help." : "";
-    return { says: `Here's the graph. ${describe(history.present.exploring!)}${cost}`, gives: "graph" };
+    const cost = alone && view!.attempt!.assisted ? "This question now counts as done with help." : undefined;
+    return { says: `Here's the graph. ${describe(history.present.exploring!)}`, cost, gives: "graph" };
   },
 
   async make_adjustable({ coefficient, value }) {
@@ -204,7 +206,28 @@ export const handlers: Handlers = {
     return { says: `Now it's ${pretty(equationText(lesson.state.history.present.exploring!))}. ${describe(lesson.state.history.present.exploring!)}` };
   },
 
+  async write_on_page({ lines, stays }) {
+    note.write(lines, stays);
+    return { says: "It's on your page." };
+  },
+
+  async point_at({ target, line }) {
+    const { view, history } = lesson.state;
+    if (!view) throw new Cannot("Open a lesson first, then ask for that.");
+    if ((target === "roots" || target === "turning_point") && !history.present.graph) throw new Cannot("The graph isn't open.");
+    // Circling a line that hasn't been checked would say something about it.
+    if (target === "line" && (view.attempt?.evaluation?.lines[(line ?? 0) - 1]?.text === undefined)) throw new Cannot("I can only point at a line once it has been checked.");
+    if (!pointAt(target, line)) throw new Cannot(target === "roots" ? "The curve doesn't meet the axis, so there are no roots to point at." : "I can't see that on the page.");
+    return { says: "" };
+  },
+
   async hide_component({ target }) {
+    const written = note.showing(lesson.state.view?.attempt?.id ?? null).length > 0;
+    if (target === "note" || (!target && written)) {
+      if (!written) throw new Cannot("There's no note to take away.");
+      note.write([], true);
+      return { says: "" };
+    }
     await openLesson();
     const { graph, explanation } = lesson.state.history.present;
     const showing = [graph && "graph", explanation && "explanation"].filter(Boolean) as ("graph" | "explanation")[];

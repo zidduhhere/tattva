@@ -4,8 +4,9 @@ import type { PlanContext, Turn } from "./api";
 import { UNIT, explore } from "./explore";
 import { currentLearner } from "./learner";
 import { lesson } from "./lesson";
-import { describe } from "./maths";
+import { describe, equationText } from "./maths";
 import type { ToolName } from "./orchestrator";
+import { note } from "./note";
 import { fill, showing, statement } from "./segment";
 import { wish } from "./wish";
 import { endTitle, nudge, recapTitle } from "./words";
@@ -35,16 +36,20 @@ function shown(): string[] {
     return [statement(idea.scene), ...[...explanation, question.text].map((text) => fill(text, idea.scene))];
   }
   const { view, history } = lesson.state;
-  if (!view) return [wish.now.says];
-  if (view.phase === "done") return [endTitle(view)];
+  const written = note.showing(attempt()).length > 0 ? `Your note: ${note.lines.join(" / ")}` : "";
+  if (!view) return [wish.now.says, written];
+  if (view.phase === "done") return [endTitle(view), written];
   const { exploring, graph } = history.present;
   return [
     `Question: ${view.activity?.accessible_prompt ?? ""}`,
     ...(view.attempt?.hints ?? []).map((hint) => `Hint: ${hint}`),
+    // Only whether there is any: what it says is shared by look.ts alone.
+    view.phase === "recap" || !lesson.begun ? "" : lesson.begun() ? "The student has written some working." : "The student has written no working yet.",
     view.phase === "reflection" ? `Marked: ${nudge(view)}` : view.phase === "recap" ? `Marked: ${recapTitle(view)}` : "",
     view.phase === "reflection" ? view.attempt?.probe ?? "" : "",
     view.solution ? `Solution: ${view.solution.steps.join(". ")}` : "",
-    graph && exploring ? `Graph: ${describe(exploring)}` : "",
+    graph && exploring ? `Graph of ${equationText(exploring)}: ${describe(exploring)}` : "",
+    written,
   ];
 }
 
@@ -59,7 +64,7 @@ export function screen(tools: string[]): PlanContext {
     unit: exploring ? UNIT : view?.activity?.unit ?? null, phase: exploring ? "exploring" : view?.phase ?? null,
     selection: !exploring && selection ? component(selection) : null,
     components: components.filter((name): name is string => typeof name === "string").map(component),
-    available_tools: exploring ? EXPLORING : !view ? STARTING : view.phase === "done" ? [...STARTING, "next_activity"]
+    available_tools: exploring ? EXPLORING : !view ? (location.pathname === "/quadratics" ? [...STARTING, "write_on_page", "hide_component"] : STARTING) : view.phase === "done" ? [...STARTING, "next_activity"]
       : tools.filter((name) => !ELSEWHERE.includes(name)),
     shown: shown().filter(Boolean).map((text) => text.slice(0, LONGEST)).slice(0, 12),
     recent: recent(),
