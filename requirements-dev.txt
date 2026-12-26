@@ -1,6 +1,7 @@
 -r services/marker/requirements.txt
 -r services/learning/requirements.txt
 -r services/harness/requirements.txt
+-r services/composer/requirements.txt
 pytest==9.2.0
 httpx==0.29.0
 pyyaml==6.0.5

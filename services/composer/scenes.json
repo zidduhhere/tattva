@@ -1,0 +1,1602 @@
+[
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 0,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 0,
+   "crossings": 2,
+   "D": 100,
+   "touch_value": 5
+  },
+  "statement": "The ball is 0 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 3,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 3,
+   "crossings": 2,
+   "D": 40,
+   "touch_value": 5
+  },
+  "statement": "The ball is 3 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 5,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 5,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": 5
+  },
+  "statement": "The ball is 5 m high at one moment: the top."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 15,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 15,
+   "crossings": 0,
+   "D": -200,
+   "touch_value": 5
+  },
+  "statement": "The ball does not get as high as 15 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 20,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 20,
+   "crossings": 0,
+   "D": -300,
+   "touch_value": 5
+  },
+  "statement": "The ball does not get as high as 20 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 25,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 25,
+   "crossings": 0,
+   "D": -400,
+   "touch_value": 5
+  },
+  "statement": "The ball does not get as high as 25 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 45,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 45,
+   "crossings": 0,
+   "D": -800,
+   "touch_value": 5
+  },
+  "statement": "The ball does not get as high as 45 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 46,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 10
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 10,
+   "c": 0,
+   "line": 46,
+   "crossings": 0,
+   "D": -820,
+   "touch_value": 5
+  },
+  "statement": "The ball does not get as high as 46 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 0,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 0,
+   "crossings": 2,
+   "D": 400,
+   "touch_value": 20
+  },
+  "statement": "The ball is 0 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 3,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 3,
+   "crossings": 2,
+   "D": 340,
+   "touch_value": 20
+  },
+  "statement": "The ball is 3 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 5,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 5,
+   "crossings": 2,
+   "D": 300,
+   "touch_value": 20
+  },
+  "statement": "The ball is 5 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 15,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 15,
+   "crossings": 2,
+   "D": 100,
+   "touch_value": 20
+  },
+  "statement": "The ball is 15 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 20,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 20,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": 20
+  },
+  "statement": "The ball is 20 m high at one moment: the top."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 25,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 25,
+   "crossings": 0,
+   "D": -100,
+   "touch_value": 20
+  },
+  "statement": "The ball does not get as high as 25 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 45,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 45,
+   "crossings": 0,
+   "D": -500,
+   "touch_value": 20
+  },
+  "statement": "The ball does not get as high as 45 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 46,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 25
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 20,
+   "c": 0,
+   "line": 46,
+   "crossings": 0,
+   "D": -520,
+   "touch_value": 20
+  },
+  "statement": "The ball does not get as high as 46 m."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 0,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 0,
+   "crossings": 2,
+   "D": 900,
+   "touch_value": 45
+  },
+  "statement": "The ball is 0 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 3,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 3,
+   "crossings": 2,
+   "D": 840,
+   "touch_value": 45
+  },
+  "statement": "The ball is 3 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 5,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 5,
+   "crossings": 2,
+   "D": 800,
+   "touch_value": 45
+  },
+  "statement": "The ball is 5 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 15,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 15,
+   "crossings": 2,
+   "D": 600,
+   "touch_value": 45
+  },
+  "statement": "The ball is 15 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 20,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 20,
+   "crossings": 2,
+   "D": 500,
+   "touch_value": 45
+  },
+  "statement": "The ball is 20 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 25,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 25,
+   "crossings": 2,
+   "D": 400,
+   "touch_value": 45
+  },
+  "statement": "The ball is 25 m high at two moments: on the way up and on the way down."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 45,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 45,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": 45
+  },
+  "statement": "The ball is 45 m high at one moment: the top."
+ },
+ {
+  "scene": {
+   "component": "projectile",
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 46,
+   "control": {
+    "name": "line",
+    "min": 0,
+    "max": 50
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -5,
+   "b": 30,
+   "c": 0,
+   "line": 46,
+   "crossings": 0,
+   "D": -20,
+   "touch_value": 45
+  },
+  "statement": "The ball does not get as high as 46 m."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 1,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 1,
+   "line": 0,
+   "crossings": 2,
+   "D": 12,
+   "touch_value": 4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": 0,
+   "crossings": 2,
+   "D": 4,
+   "touch_value": 4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 4,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 4,
+   "line": 0,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": 4
+  },
+  "statement": "The curve touches the x-axis at one point."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 5,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 5,
+   "line": 0,
+   "crossings": 0,
+   "D": -4,
+   "touch_value": 4
+  },
+  "statement": "The curve does not meet the x-axis."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 7,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 7,
+   "line": 0,
+   "crossings": 0,
+   "D": -12,
+   "touch_value": 4
+  },
+  "statement": "The curve does not meet the x-axis."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": -4,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 5
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": -4,
+   "crossings": 0,
+   "D": -12,
+   "touch_value": -1
+  },
+  "statement": "The curve does not meet the line y = \u22124."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": -1,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 5
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": -1,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": -1
+  },
+  "statement": "The curve touches the line y = \u22121 at one point."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": 0,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 5
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": 0,
+   "crossings": 2,
+   "D": 4,
+   "touch_value": -1
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": 4,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 5
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -4,
+   "c": 3,
+   "line": 4,
+   "crossings": 2,
+   "D": 20,
+   "touch_value": -1
+  },
+  "statement": "The curve meets the line y = 4 at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -5,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -5,
+    "max": 4
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -5,
+   "line": 0,
+   "crossings": 2,
+   "D": 24,
+   "touch_value": 1
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -5,
+    "max": 4
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": 0,
+   "crossings": 2,
+   "D": 16,
+   "touch_value": 1
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -2,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -5,
+    "max": 4
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -2,
+   "line": 0,
+   "crossings": 2,
+   "D": 12,
+   "touch_value": 1
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -1,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -5,
+    "max": 4
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -1,
+   "line": 0,
+   "crossings": 2,
+   "D": 8,
+   "touch_value": 1
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": 1,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -5,
+    "max": 4
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": 1,
+   "line": 0,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": 1
+  },
+  "statement": "The curve touches the x-axis at one point."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": -4,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": -4,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": -4
+  },
+  "statement": "The curve touches the line y = \u22124 at one point."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": -1,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": -1,
+   "crossings": 2,
+   "D": 12,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the line y = \u22121 at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": 0,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": 0,
+   "crossings": 2,
+   "D": 16,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": 4,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": 2,
+   "c": -3,
+   "line": 4,
+   "crossings": 2,
+   "D": 32,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the line y = 4 at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 10,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 10,
+    "max": 20
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 10,
+   "line": 0,
+   "crossings": 2,
+   "D": 24,
+   "touch_value": 16
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 10,
+    "max": 20
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": 0,
+   "crossings": 2,
+   "D": 16,
+   "touch_value": 16
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 13,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 10,
+    "max": 20
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 13,
+   "line": 0,
+   "crossings": 2,
+   "D": 12,
+   "touch_value": 16
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 14,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 10,
+    "max": 20
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 14,
+   "line": 0,
+   "crossings": 2,
+   "D": 8,
+   "touch_value": 16
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 16,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 10,
+    "max": 20
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 16,
+   "line": 0,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": 16
+  },
+  "statement": "The curve touches the x-axis at one point."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": -4,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": -4,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": -4
+  },
+  "statement": "The curve touches the line y = \u22124 at one point."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": -1,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": -1,
+   "crossings": 2,
+   "D": 12,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the line y = \u22121 at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": 0,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": 0,
+   "crossings": 2,
+   "D": 16,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": 4,
+   "control": {
+    "name": "line",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -8,
+   "c": 12,
+   "line": 4,
+   "crossings": 2,
+   "D": 32,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the line y = 4 at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": -2,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": -2,
+   "line": 0,
+   "crossings": 2,
+   "D": 8,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": 0,
+   "crossings": 2,
+   "D": 16,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 1,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 1,
+   "line": 0,
+   "crossings": 2,
+   "D": 20,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 2,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 2,
+   "line": 0,
+   "crossings": 2,
+   "D": 24,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 4,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": -6,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 4,
+   "line": 0,
+   "crossings": 2,
+   "D": 32,
+   "touch_value": -4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": -4,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 6
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": -4,
+   "crossings": 2,
+   "D": 32,
+   "touch_value": 4
+  },
+  "statement": "The curve meets the line y = \u22124 at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": -1,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 6
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": -1,
+   "crossings": 2,
+   "D": 20,
+   "touch_value": 4
+  },
+  "statement": "The curve meets the line y = \u22121 at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": 0,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 6
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": 0,
+   "crossings": 2,
+   "D": 16,
+   "touch_value": 4
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": 4,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 6
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": -1,
+   "b": -4,
+   "c": 0,
+   "line": 4,
+   "crossings": 1,
+   "D": 0,
+   "touch_value": 4
+  },
+  "statement": "The curve touches the line y = 4 at one point."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -5,
+   "c": 4,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -5,
+   "c": 4,
+   "line": 0,
+   "crossings": 2,
+   "D": 9,
+   "touch_value": null
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -5,
+   "c": 6,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -5,
+   "c": 6,
+   "line": 0,
+   "crossings": 2,
+   "D": 1,
+   "touch_value": null
+  },
+  "statement": "The curve meets the x-axis at two points."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 1,
+   "b": -5,
+   "c": 7,
+   "line": 0,
+   "control": {
+    "name": "c",
+    "min": 0,
+    "max": 8
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 1,
+   "b": -5,
+   "c": 7,
+   "line": 0,
+   "crossings": 0,
+   "D": -3,
+   "touch_value": null
+  },
+  "statement": "The curve does not meet the x-axis."
+ },
+ {
+  "scene": {
+   "component": "parabola",
+   "a": 2,
+   "b": 3,
+   "c": 1,
+   "line": 1,
+   "control": {
+    "name": "line",
+    "min": -3,
+    "max": 3
+   },
+   "labels": {}
+  },
+  "facts": {
+   "a": 2,
+   "b": 3,
+   "c": 1,
+   "line": 1,
+   "crossings": 2,
+   "D": 9,
+   "touch_value": null
+  },
+  "statement": "The curve meets the line y = 1 at two points."
+ }
+]
