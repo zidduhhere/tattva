@@ -1,9 +1,11 @@
 import { type Page, test as base } from "@playwright/test";
 
+export const newGuest = () => `guest-${Math.random().toString(36).slice(2, 12)}`;
+
 /** Every test gets its own fictional guest, so tests can run side by side. */
 export const test = base.extend<{ guest: string }>({
   guest: [async ({ page }, use) => {
-    const id = `guest-${Math.random().toString(36).slice(2, 12)}`;
+    const id = newGuest();
     await page.addInitScript((learner) => localStorage.setItem("tattva.learner", learner), id);
     await use(id);
   }, { auto: true }],

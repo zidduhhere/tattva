@@ -248,6 +248,7 @@ class Sessions:
             "remaining_s": self._remaining(session),
             "activity": public_activity(attempt["activity"]) if attempt else None,
             "attempt": self._attempt_view(attempt, finished) if attempt else None,
+            "controls": self.content.controls(attempt["activity"]["unit"]) if attempt else None,
             "graph_locked": self._graph_locked(attempt) if attempt else False,
             "solution": _solution(attempt["activity"]) if attempt and finished else None,
             "layout": session["layout"],

@@ -91,7 +91,12 @@ export function useLesson(id: string) {
   });
   const solution = () => run(() => api.solution(view!.attempt!.id));
 
-  return { view, problem, busy, submit, act, hint, solution, save, refresh: () => run(() => api.session(id)) };
+  const graphOpened = () => run(async () => {
+    await api.graphOpened(view!.attempt!.id);
+    return api.session(id);
+  });
+
+  return { view, problem, busy, submit, act, hint, solution, graphOpened, save, refresh: () => run(() => api.session(id)) };
 }
 
 export type Lesson = ReturnType<typeof useLesson>;

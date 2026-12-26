@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Content, SessionView } from "../api";
 import { AnswerForm, type FormDraft, readForm } from "../components/AnswerForm";
 import { Equation } from "../components/Equation";
+import { GraphPanel } from "../components/GraphPanel";
 import { Recap } from "../components/Recap";
 import { WorkingEditor } from "../components/WorkingEditor";
+import { controlsFor, parseEquation } from "../maths";
 import { goTo } from "../route";
 import { type Lesson, useLesson } from "../useLesson";
 import { endMessage, endTitle, nudge, pretty, unitName } from "../words";
+import { open as openLayout, reduce } from "../workspace";
 
 type Draft = string[] | FormDraft;
 
@@ -73,6 +76,19 @@ function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
   const [draft, setDraft] = useState<Draft>(() => initialDraft(view));
   const [nothingYet, setNothingYet] = useState(false);
   const left = useCountdown(view);
+  const curve = useMemo(() => parseEquation(activity.equation), [activity.equation]);
+  const [history, dispatch] = useReducer(reduce, view.layout,
+    (saved) => openLayout(saved, curve ? controlsFor(curve, view.controls) : undefined));
+  const { save } = lesson;
+  const firstLayout = useRef(history.present);
+  useEffect(() => {
+    if (history.present !== firstLayout.current && !history.dragFrom) save({ layout: history.present });
+  }, [history, save]);
+
+  const showGraph = async (position: "beside" | "below" = "beside") => {
+    if (curve && await lesson.graphOpened()) dispatch({ type: "openGraph", position, coeffs: curve });
+  };
+  const graph = curve && history.present.graph && <GraphPanel history={history} original={curve} dispatch={dispatch} />;
   const open = view.phase === "attempting" || view.phase === "reflection";
   const unread = view.phase !== "recap" && attempt.evaluation?.result === "cannot_judge";
 
@@ -126,9 +142,11 @@ function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
             <button className="primary" disabled={lesson.busy} onClick={submit}>Check my work</button>
           </div>
         )}
+        {history.present.graph === "below" && graph}
       </section>
 
-      <aside className="page right-page" aria-label="Help">
+      <aside className="page right-page" aria-label="Graph and help">
+        {history.present.graph === "beside" && graph}
         {view.phase === "recap" ? (
           <>
             <Recap view={view} />
@@ -150,6 +168,13 @@ function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
               <button disabled={!open || lesson.busy} onClick={lesson.solution}>Show the solution</button>
             </div>
           </>
+        )}
+        {curve && !history.present.graph && (
+          <div className="offer">
+            <button disabled={view.graph_locked || lesson.busy || view.phase === "pending"} onClick={() => showGraph()}>Show the graph</button>
+            {view.graph_locked && <p className="quiet">Make your prediction first. The graph opens after you check your answer.</p>}
+            {!view.graph_locked && open && <p className="quiet">The graph shows the answers, so this question will count as done with help.</p>}
+          </div>
         )}
       </aside>
     </div>

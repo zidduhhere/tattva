@@ -33,3 +33,9 @@ def test_hints_run_from_general_to_full():
     hints = CONTENT.hints("root_solving_01")
     assert len(hints) == 5
     assert hints[-1] == CONTENT.activities["root_solving_01"]["hints"][1]
+
+
+def test_units_with_a_graph_say_how_far_its_numbers_go():
+    assert CONTENT.controls("graph_roots")["b"] == {"min": -8, "max": 8}
+    assert CONTENT.controls("root_nature")["a"] == {"min": -9, "max": 9}
+    assert CONTENT.controls("root_solving") is None

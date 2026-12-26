@@ -22,6 +22,11 @@ class Content:
     def predict_first(self, unit: str) -> bool:
         return "predict_first" in self.units[unit].get("representation", {})
 
+    def controls(self, unit: str) -> dict[str, dict] | None:
+        """How far the student can move each number in this unit's graph."""
+        controls = self.units[unit].get("representation", {}).get("controls")
+        return {c["name"]: {"min": c["min"], "max": c["max"]} for c in controls} if controls else None
+
     def hints(self, activity_id: str) -> list[str]:
         """H1 to H5: three for the family of questions, then two for this one."""
         activity = self.activities[activity_id]

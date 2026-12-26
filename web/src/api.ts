@@ -1,5 +1,7 @@
 /** Types and calls for the learning service. One function per route. */
 
+import type { Controls } from "./maths";
+
 export type Goal = "quick_revision" | "doubt_resolution";
 export type Phase = "attempting" | "pending" | "reflection" | "recap" | "done";
 export type State = "UNKNOWN" | "REVIEW_REQUIRED" | "DEMONSTRATED" | "EMERGING" | "ASSISTED";
@@ -38,7 +40,7 @@ export type SessionView = {
   session_id: string; learner: { id: string; name: string }; sample: boolean; goal: Goal; unit: string;
   status: "active" | "paused" | "ended"; outcome: "achieved" | "partial" | "unmet" | "resolved_unverified" | null;
   end_reason: "no_time" | "no_more_questions" | null; phase: Phase; remaining_s: number | null;
-  activity: Activity | null; attempt: Attempt | null; graph_locked: boolean;
+  activity: Activity | null; attempt: Attempt | null; controls: Controls | null; graph_locked: boolean;
   solution: { steps: string[]; answer: unknown; reason?: string } | null;
   layout: Record<string, unknown>; draft: unknown; knowledge_version: string;
 };
