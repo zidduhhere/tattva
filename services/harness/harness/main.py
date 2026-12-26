@@ -1,15 +1,17 @@
-"""Turns speech and handwriting into words, and a request into a checked plan or something to say. It never marks working and never runs an action."""
+"""Turns speech and handwriting into words, a request into a checked plan or something to say, and that into a voice. It never marks working and never runs an action."""
 
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import Field
 
-from . import reading, recognise
+from . import reading, recognise, voice
 from .listen import converse
 from .router import warm_up, write, writers
 from .talk import LONGEST, Closed, Context, answer
@@ -19,16 +21,16 @@ log = logging.getLogger("uvicorn.error")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    warming = asyncio.gather(warm_up(), _load_speech())
+    warming = asyncio.gather(warm_up(), _load("Live speech", recognise.load), _load("The natural voice", voice.load))
     yield
     warming.cancel()
 
 
-async def _load_speech() -> None:
+async def _load(what: str, load: Callable[[], None]) -> None:
     try:
-        await asyncio.to_thread(recognise.load)
+        await asyncio.to_thread(load)
     except Exception as error:
-        log.warning("Live speech is off, because its model did not load: %s", error)
+        log.warning("%s is off, because its model did not load: %s", what, error)
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -64,6 +66,26 @@ async def read_handwriting(image: UploadFile) -> dict:
         raise HTTPException(503, "reading_busy") from None
     except reading.ReadingUnavailable:
         raise HTTPException(503, "reading_unavailable") from None
+
+
+class Sentence(Closed):
+    text: str = Field(max_length=LONGEST, pattern=r"\S")
+
+
+@app.post("/api/harness/speak")
+async def speak(said: Sentence) -> StreamingResponse:
+    """One sentence as sound, sent as it is made."""
+    pieces = voice.stream(said.text)
+    try:
+        first = await anext(pieces, b"")
+    except voice.VoiceUnavailable:
+        raise HTTPException(503, "voice_unavailable") from None
+
+    async def rest():
+        yield first
+        async for piece in pieces:
+            yield piece
+    return StreamingResponse(rest(), headers={"X-Accel-Buffering": "no", "Content-Type": f"audio/L16;rate={voice.RATE};channels=1"})
 
 
 @app.post("/api/harness/plan")

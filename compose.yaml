@@ -35,6 +35,7 @@ services:
       LEARNING_URL: http://learning:8000
       OLLAMA_URL: http://host.docker.internal:11434
       READ_MODEL: ${READ_MODEL:-qwen/qwen3.8-27b}      # reads handwriting; a preview model, so it may change
+      VOICE: ${VOICE:-p225}                            # who Tattva sounds like: p225, p248, p251 or p294
     volumes:
       - ../knowledge_base/knowledge:/knowledge:ro
 
