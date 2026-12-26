@@ -680,3 +680,16 @@ Done before Task 24. Design: "Only the canvas" in the canvas design.
 
 - [ ] **Step 1: Write the failing tests:** `title` and `notes` go through the same text checks; an unknown `at` is rejected; notes follow their target while it is dragged; older saved segments without them still open.
 - [ ] **Step 2:** Implement and run. **Commit** `feat: explanations written on the page`.
+
+### Task 26: A journey for new students, a spoken welcome for returning ones
+
+Done in `c74b031`. A new student is taken to the first skill they have not finished, in the order of the map's `paths`, with its explanation beside the first question. A returning student gets a spoken welcome with a subtitle, and "yes" carries on. The topic page has no buttons, topic choice or graph.
+
+### Task 27: A live voice conversation
+
+Design and reasons: `docs/decisions/0001-live-voice.md`. It replaces the recording upload of Tasks 10 and 11.
+
+- `services/harness/harness/listen.py`: `Turns` cuts the sound into turns, `settle(pcm, words)` picks the final words, `converse(socket)` serves `/api/harness/listen`.
+- `services/harness/harness/recognise.py`: `Draft`, the speech model on the laptop.
+- `web/src/live.ts`: `start()`, `end()`, `mute(muted)`, `useLive()`. `web/public/microphone.js` cuts the sound into 64 ms pieces.
+- Tests: `test_listen.py`, `live.test.ts`, `voice.spec.ts`.
