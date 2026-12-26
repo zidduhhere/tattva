@@ -1,23 +1,26 @@
 import asyncio
-import random
 import shutil
-import tempfile
+import subprocess
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
-from harness import main
-from harness.audio import BadAudio, Span, chunk, decode, find_speech, seconds
+from harness import listen
+from harness.audio import RATE, Span, chunk, find_speech, seconds
 from harness.transcribe import SpeechUnavailable, Word, join
 
 SAMPLES = Path(__file__).parent / "samples"
-pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is needed to decode audio")
+pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg turns the samples into raw sound")
+
+
+def raw(name):
+    return subprocess.run(["ffmpeg", "-v", "error", "-i", SAMPLES / f"{name}.webm", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+                          capture_output=True, check=True).stdout
 
 
 @pytest.fixture(scope="module")
 def pcm():
-    return {path.stem: decode(path.read_bytes()) for path in SAMPLES.glob("*.webm")}
+    return {path.stem: raw(path.stem) for path in SAMPLES.glob("*.webm")}
 
 
 class Whisper:
@@ -34,29 +37,15 @@ class Whisper:
         return reply
 
 
-def send(whisper, data, monkeypatch):
-    monkeypatch.setattr(main, "whisper", whisper)
-    return TestClient(main.app).post("/api/harness/transcribe", files={"audio": ("speech.webm", data, "audio/webm")})
-
-
-def test_decodes_to_16_khz_mono(pcm):
-    assert seconds(pcm["command"]) == pytest.approx(9.8, abs=0.1)
-    assert len(pcm["command"]) % 2 == 0
-
-
-@pytest.mark.parametrize("data", [b"", b"hello", random.Random(1).randbytes(5000),
-                                  b"#EXTM3U\n#EXTINF:1,\nfile:///etc/passwd\n",
-                                  b"ffconcat version 1.0\nfile /etc/passwd\n"])
-def test_anything_else_is_bad_audio(data):
-    with pytest.raises(BadAudio):
-        decode(data)
+def hear(whisper, pcm, monkeypatch):
+    monkeypatch.setattr(listen, "whisper", whisper)
+    return asyncio.run(listen.careful(pcm))
 
 
 @pytest.mark.parametrize("name", ["silence", "noise"])
-def test_no_speech_never_reaches_whisper(name, monkeypatch):
+def test_no_speech_never_reaches_whisper(name, pcm, monkeypatch):
     whisper = Whisper()
-    reply = send(whisper, (SAMPLES / f"{name}.webm").read_bytes(), monkeypatch)
-    assert (reply.status_code, reply.json()["detail"]) == (422, "no_speech")
+    assert hear(whisper, pcm[name], monkeypatch) == ""
     assert whisper.lengths == []
 
 
@@ -106,29 +95,15 @@ def test_join_loses_nothing_when_the_times_drift():
                  (1.0, words("to four", 0.6, 0.9))]) == "change the six to four"
 
 
-def test_one_chunk_keeps_the_punctuation(monkeypatch):
+def test_one_chunk_keeps_the_punctuation(pcm, monkeypatch):
     whisper = Whisper(("Take me back to yesterday's lesson, show the graph.", []))
-    reply = send(whisper, (SAMPLES / "command.webm").read_bytes(), monkeypatch)
-    assert reply.json() == {"text": "Take me back to yesterday's lesson, show the graph."}
+    assert hear(whisper, pcm["command"], monkeypatch) == "Take me back to yesterday's lesson, show the graph."
 
 
-def test_long_speech_is_joined(monkeypatch):
+def test_long_speech_is_joined(pcm, monkeypatch):
     whisper = Whisper(("one", words("one", 1)), ("two", words("two", 5)))
-    assert send(whisper, (SAMPLES / "long.webm").read_bytes(), monkeypatch).json() == {"text": "one two"}
+    assert hear(whisper, pcm["long"], monkeypatch) == "one two"
     assert len(whisper.lengths) == 2
-
-
-def test_too_long(monkeypatch):
-    whisper = Whisper()
-    monkeypatch.setattr(main, "MAX_SECONDS", 5)
-    reply = send(whisper, (SAMPLES / "command.webm").read_bytes(), monkeypatch)
-    assert (reply.status_code, reply.json()["detail"], whisper.lengths) == (422, "too_long", [])
-
-
-def test_bad_audio_and_whisper_down(monkeypatch):
-    assert send(Whisper(), b"hello", monkeypatch).json()["detail"] == "bad_audio"
-    reply = send(Whisper(SpeechUnavailable()), (SAMPLES / "command.webm").read_bytes(), monkeypatch)
-    assert (reply.status_code, reply.json()["detail"]) == (503, "speech_unavailable")
 
 
 def test_without_a_key_speech_is_unavailable(monkeypatch):
@@ -136,14 +111,6 @@ def test_without_a_key_speech_is_unavailable(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     with pytest.raises(SpeechUnavailable):
         asyncio.run(transcribe(bytes(32000)))
-
-
-def test_no_recording_is_left_behind(monkeypatch, tmp_path):
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    decode((SAMPLES / "command.webm").read_bytes())
-    with pytest.raises(BadAudio):
-        decode(b"hello")
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_the_whisper_prompt_is_short_enough():

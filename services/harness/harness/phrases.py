@@ -174,6 +174,18 @@ def match_phrases(text: str, exploring: bool = False, available: Collection[str]
     return _answer(text, available) or _listed(text) or _wish(text, available)
 
 
+_BEFORE = ("start_lesson", "explore")
+_DURING = ("start_lesson", "set_time")
+
+
+def known(text: str) -> bool:
+    """Whether the words are a complete request somewhere in the app, wherever the student is now.
+
+    A question to explore is passed on in the student's own words, so its wording has to be right: that one is not known."""
+    plans = [match_phrases(text, "explore" in place, place) for place in (_BEFORE, _DURING)]
+    return any(plan and all(action.tool != "explore" for action in plan.actions) for plan in plans)
+
+
 def _listed(text: str) -> Plan | None:
     parts = [part for part in re.split(r"\s*(?:[,;.?!]|\band then\b|\bthen\b|\band\b)\s*", _tidy(text)) if part]
     if not parts or len(parts) > MAX_ACTIONS:

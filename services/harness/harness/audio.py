@@ -1,7 +1,5 @@
-"""Prepare a recording: decode to 16 kHz mono, find the speech, and cut it into chunks for Whisper."""
+"""Sound is 16-bit mono at 16 kHz. Find the speech in it, and cut it into chunks for Whisper."""
 
-import subprocess
-import tempfile
 from dataclasses import dataclass
 
 from pysilero_vad import SileroVoiceActivityDetector
@@ -12,16 +10,9 @@ CHUNK_S = 28.0          # Whisper hears 30 s at a time
 OVERLAP_S = 1.5         # so a word at a cut is whole in one of the chunks
 MARGIN_S = 0.2
 
-_SPEECH, _QUIET = 0.5, 0.35     # start above the first, stop below the second
+SPEECH, QUIET = 0.5, 0.35     # start above the first, stop below the second
 _PAUSE_S = 0.3                  # shorter gaps are part of speaking
 _SHORTEST_S = 0.1
-_DECODE_TIMEOUT_S = 10
-# Only plain recordings. Playlist formats could make ffmpeg open other files.
-_FORMATS = "matroska,webm,mov,mp4,m4a,ogg,wav,mp3,aac,flac"
-
-
-class BadAudio(Exception):
-    pass
 
 
 @dataclass(frozen=True)
@@ -40,22 +31,6 @@ def seconds(pcm: bytes) -> float:
     return len(pcm) / 2 / RATE
 
 
-def decode(data: bytes) -> bytes:
-    """16-bit mono samples at 16 kHz. Safari's recordings cannot be read from a pipe, hence the file."""
-    with tempfile.NamedTemporaryFile() as recording:
-        recording.write(data)
-        recording.flush()
-        command = ["ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", _FORMATS,
-                   "-i", recording.name, "-t", str(MAX_SECONDS + 2), "-vn", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"]
-        try:
-            pcm = subprocess.run(command, capture_output=True, timeout=_DECODE_TIMEOUT_S, check=True).stdout
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-            raise BadAudio from error
-    if not pcm:
-        raise BadAudio
-    return pcm
-
-
 def find_speech(pcm: bytes) -> list[Span]:
     detector = SileroVoiceActivityDetector()
     size = detector.chunk_bytes()
@@ -65,9 +40,9 @@ def find_speech(pcm: bytes) -> list[Span]:
     for index in range(0, len(pcm), size):
         at = index // size * step
         chance = detector(pcm[index:index + size].ljust(size, b"\0"))
-        if start is None and chance >= _SPEECH:
+        if start is None and chance >= SPEECH:
             start = at
-        elif start is not None and chance < _QUIET:
+        elif start is not None and chance < QUIET:
             spans.append(Span(start, at))
             start = None
     if start is not None:

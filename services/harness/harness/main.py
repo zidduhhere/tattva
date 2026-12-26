@@ -1,6 +1,7 @@
 """Turns speech and handwriting into words, and a request into a checked plan. It never marks working and never runs an action."""
 
 import asyncio
+import logging
 import time
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -8,22 +9,27 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import reading
-from .audio import MAX_SECONDS, BadAudio, chunk, decode, find_speech, seconds
+from . import reading, recognise
+from .listen import converse
 from .phrases import match_phrases
 from .registry import InvalidPlan, validate
 from .router import providers, route, warm_up, write, writers
-from .transcribe import SpeechUnavailable, join, transcribe
 
-MAX_BYTES = 5_000_000
-whisper = transcribe        # replaced in tests
+log = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    warming = asyncio.create_task(warm_up())
+    warming = asyncio.gather(warm_up(), _load_speech())
     yield
     warming.cancel()
+
+
+async def _load_speech() -> None:
+    try:
+        await asyncio.to_thread(recognise.load)
+    except Exception as error:
+        log.warning("Live speech is off, because its model did not load: %s", error)
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -57,28 +63,7 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@app.post("/api/harness/transcribe")
-async def transcribe_speech(audio: UploadFile) -> dict:
-    data = await audio.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(422, "too_long")
-    try:
-        pcm = await asyncio.to_thread(decode, data)
-    except BadAudio:
-        raise HTTPException(422, "bad_audio") from None
-    if seconds(pcm) > MAX_SECONDS + 1:
-        raise HTTPException(422, "too_long")
-    spans = await asyncio.to_thread(find_speech, pcm)
-    if not spans:       # silence is never sent: Whisper would invent words for it
-        raise HTTPException(422, "no_speech")
-    chunks = chunk(pcm, spans)
-    try:
-        heard = await asyncio.gather(*(whisper(part.pcm) for part in chunks))
-    except SpeechUnavailable:
-        raise HTTPException(503, "speech_unavailable") from None
-    if len(chunks) == 1:
-        return {"text": heard[0][0]}
-    return {"text": join([(part.start_s, words) for part, (_, words) in zip(chunks, heard)])}
+app.add_api_websocket_route("/api/harness/listen", converse)
 
 
 @app.post("/api/harness/read")
