@@ -77,6 +77,12 @@ export function Home({ learner }: { learner: string }) {
           ))}
         </ul>
       </section>
+
+      <section aria-labelledby="explore">
+        <h2 id="explore">Explore an idea</h2>
+        <p>Why does a curve meet the axis twice, once, or not at all? Move it, and ask anything about it.</p>
+        <div className="actions"><button onClick={() => goTo("/explore/root_nature")}>Explore nature of roots</button></div>
+      </section>
     </div>
   );
 }

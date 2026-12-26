@@ -92,6 +92,7 @@ def create_app(infer: Infer | None = None, permission: Permission = _ask_learnin
         result = await compose(body.request, unit, body.strategy, body.scene, allowed["state"],
                                [event.model_dump() for event in body.recent], infer or _harness(unit), saved)
         return {"segment": result.segment.model_dump() if result.segment else None, "model": result.model, "note": result.note,
-                "choose": result.choose, "ms": round((time.perf_counter() - started) * 1000)}
+                "choose": result.choose, "meanings": [unit["principles"][name] for name in ("no_roots", "one_root", "two_roots")],
+                "ms": round((time.perf_counter() - started) * 1000)}
 
     return app

@@ -57,10 +57,12 @@ class End:
 
 
 def choose_activity(
-    content: Content, unit: str, seen: dict[str, datetime], used: set[str], remaining_s: int | None
+    content: Content, unit: str, seen: dict[str, datetime], used: set[str], remaining_s: int | None,
+    only: list[str] | None = None,
 ) -> Choice | NoChoice:
     """`seen` holds questions from every session, `used` those from this one."""
-    unused = [a for a in content.activities.values() if a["unit"] == unit and a["id"] not in used]
+    unused = [a for a in content.activities.values()
+              if a["unit"] == unit and a["id"] not in used and (only is None or a["id"] in only)]
     unseen = [a for a in unused if a["id"] not in seen]
     pool = [a for a in unseen if not a["fallback"]] or unseen or unused
     if not pool:

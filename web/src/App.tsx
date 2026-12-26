@@ -1,6 +1,7 @@
 import { CommandBar } from "./components/CommandBar";
 import { LEARNERS, useLearner } from "./learner";
 import { goTo, usePath } from "./route";
+import { Explore } from "./screens/Explore";
 import { Home } from "./screens/Home";
 import { Workspace } from "./screens/Workspace";
 
@@ -20,7 +21,10 @@ export function App() {
           </label>
         )}
       </header>
-      <main>{session ? <Workspace key={session} id={session} /> : <Home key={learner} learner={learner} />}</main>
+      <main>
+        {session ? <Workspace key={session} id={session} />
+          : path === "/explore/root_nature" ? <Explore key={learner} /> : <Home key={learner} learner={learner} />}
+      </main>
       <CommandBar />
     </>
   );

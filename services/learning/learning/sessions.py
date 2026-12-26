@@ -33,7 +33,8 @@ class Sessions:
 
     # ---- starting and moving on ----
 
-    def start(self, learner_id: str, goal: str, unit: str, budget_s: int | None, sample: bool = False) -> dict:
+    def start(self, learner_id: str, goal: str, unit: str, budget_s: int | None, sample: bool = False,
+              after_exploring: bool = False) -> dict:
         self._learner(learner_id)
         now = self._now()
         session_id = uuid4().hex
@@ -46,7 +47,14 @@ class Sessions:
                 "session", id=session_id, learner_id=learner_id, goal=goal, unit=unit, budget_s=budget_s,
                 sample=int(sample), last_tick=now, created_at=now, updated_at=now,
                 knowledge_version=self.content.version)
-            self._advance(self._session(session_id))
+            session = self._session(session_id)
+            # The unit names the questions that check what exploring it teaches.
+            only = self.content.units[unit].get("verify_with") if after_exploring else None
+            choice = choose_activity(self.content, unit, self._seen(session), set(), budget_s, only) if only else None
+            if isinstance(choice, Choice):
+                self._begin(session, 0, Start(choice.activity_id, "main", choice.repeat))
+            else:
+                self._advance(session)
         return self.view(session_id)
 
     def next(self, session_id: str) -> dict:

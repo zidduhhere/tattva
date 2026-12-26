@@ -2,12 +2,13 @@
 import type { SessionView } from "./api";
 
 export const unitName = (id: string) => {
+  if (id === "root_nature") return "Nature of roots";
   const words = id.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
 /** Plain text from the content files, with ^2 shown as a raised 2. */
-export const pretty = (text: string) => text.replaceAll("^2", "²").replace(/ - |(?<=[\s(=]|^)-(?=[\dxb(])/g, (m) => m.replace("-", "−"));
+export const pretty = (text: string) => text.replaceAll("^2", "²").replaceAll("+/-", "±").replace(/sqrt\((\w+)\)/g, "√$1").replace(/ - |(?<=[\s(=]|^)-(?=[\dxb(])/g, (m) => m.replace("-", "−"));
 
 /** Said while the student can still correct it, so it points without telling. */
 export function nudge(view: SessionView): string {

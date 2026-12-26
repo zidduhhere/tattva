@@ -18,23 +18,25 @@ type Props<T> = {
 /** Something in the graph that can be dragged, or moved with the arrow keys. */
 export function Handle<T>(props: Props<T>) {
   const { svg, name, says, value, x, y, unitX, unitY, sideways, upright, root, from, move, onStart, onEnd, children } = props;
-  // Every move is worked out from where the drag began, so rounding never builds up.
+  // Every move is worked out from where the drag began, so rounding never builds up, and
+  // the page can shift (words under the graph change length) without the curve slipping.
   const element = useRef<SVGGElement>(null);
-  const start = useRef<{ x: number; y: number; from: T; pointer: number } | null>(null);
+  const start = useRef<{ x: number; y: number; from: T; pointer: number; toDrawing: DOMMatrix } | null>(null);
 
-  const point = (event: PointerEvent) => {
-    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse());
+  const point = (event: PointerEvent, toDrawing: DOMMatrix) => {
+    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(toDrawing);
     return { x: at.x / unitX, y: -at.y / unitY };
   };
   const down = (event: PointerEvent<SVGGElement>) => {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    start.current = { ...point(event), from, pointer: event.pointerId };
+    const toDrawing = svg.current!.getScreenCTM()!.inverse();
+    start.current = { ...point(event, toDrawing), from, pointer: event.pointerId, toDrawing };
     onStart();
   };
   const drag = (event: PointerEvent) => {
     if (start.current?.pointer !== event.pointerId) return;
-    const at = point(event);
+    const at = point(event, start.current.toDrawing);
     move(start.current.from, at.x - start.current.x, at.y - start.current.y);
   };
   const finish = (keep: boolean) => {

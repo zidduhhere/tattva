@@ -301,3 +301,20 @@ def test_a_new_question_closes_the_graph(student):
     student.submit(*RIGHT)
     student.save(layout={"graph": "beside"})
     assert student.session("next").json()["layout"] == {}
+
+
+def test_checking_what_exploring_taught_uses_the_units_own_questions(student):
+    first = student.start(unit="root_nature", after_exploring=True)
+    assert first["activity"]["id"] == "root_nature_04"
+    assert first["graph_locked"] is True and first["attempt"]["assisted"] is False
+    student.session("end")
+    assert student.start(unit="root_nature", after_exploring=True)["activity"]["id"] == "root_nature_05"
+    student.session("end")
+    again = student.start(unit="root_nature", after_exploring=True)
+    assert (again["activity"]["id"], again["attempt"]["repeat"]) == ("root_nature_04", True)
+
+
+def test_after_exploring_a_unit_without_its_own_questions_starts_as_usual(student):
+    usual = student.start(unit="zero_product")["activity"]["id"]
+    other = type(student)(student.http, "guest-other")
+    assert other.start(unit="zero_product", after_exploring=True)["activity"]["id"] == usual

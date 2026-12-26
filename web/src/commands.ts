@@ -1,14 +1,23 @@
 /** Joins the command bar and the buttons to the handlers. */
 import { useSyncExternalStore } from "react";
 import { ApiError, type PlanContext, api } from "./api";
+import { UNIT, explore } from "./explore";
 import { handlers } from "./handlers";
 import { lesson } from "./lesson";
-import { type Args, Commander, QUIET, type Report, type ToolName } from "./orchestrator";
+import { type Args, Commander, EXAMPLES, QUIET, type Report, type ToolName } from "./orchestrator";
 import { canSpeak, speak } from "./voice";
 
 const ANYWHERE: ToolName[] = ["resume_session", "open_unit", "navigate_back", "stop_speaking"];
 
+const EXPLORING: ToolName[] = [...ANYWHERE, "explore", "undo", "read_aloud"];
+
 function context(): PlanContext {
+  if (explore.now.state) {
+    return {
+      attempt_id: null, unit: UNIT, phase: "exploring", selection: null, available_tools: EXPLORING,
+      components: [{ id: "graph", type: "graph" }, { id: "explanation", type: "explanation" }],
+    };
+  }
   const { view, history, selection } = lesson.state;
   const { graph, explanation } = history.present;
   const components = view ? ["question", graph && "graph", explanation && "explanation"].filter(Boolean) as string[] : [];
@@ -28,7 +37,8 @@ const show = (next: Report) => {
 };
 
 export const command = new Commander(
-  (text) => api.plan(text, context()), handlers, () => lesson.state.view?.attempt?.id ?? null, show);
+  (text) => api.plan(text, context()), handlers, () => lesson.state.view?.attempt?.id ?? null, show,
+  () => (explore.now.state ? ["Why does that happen?", "Explain this using cricket", "Show me another example"] : EXAMPLES));
 /** Tell the student something that did not come from a request. */
 export const announce = (message: string) => show({ ...QUIET, message });
 

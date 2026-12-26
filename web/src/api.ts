@@ -1,7 +1,8 @@
 /** Types and calls for the learning service. One function per route. */
 
 import type { Controls } from "./maths";
-import type { PlanReply } from "./orchestrator";
+import type { PlanReply, Strategy } from "./orchestrator";
+import type { Event, Reply, Scene } from "./segment";
 
 export type Goal = "quick_revision" | "doubt_resolution";
 export type Phase = "attempting" | "pending" | "reflection" | "recap" | "done";
@@ -70,13 +71,14 @@ export class ApiError extends Error {
 
 const BASE = "/api/learning";
 
-export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let reply: Response;
   try {
     reply = await fetch(url, {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
   } catch {
     throw new ApiError(0, "Tattva can't be reached.");
@@ -100,7 +102,10 @@ async function transcribe(sound: Blob): Promise<string> {
 const post = <T,>(path: string, body?: unknown) => request<T>("POST", BASE + path, body);
 const get = <T,>(path: string) => request<T>("GET", BASE + path);
 
-export type Start = { learner_id: string; goal: Goal; path?: string; unit?: string; budget_s: number | null };
+export type Start = { learner_id: string; goal: Goal; path?: string; unit?: string; budget_s: number | null; after_exploring?: true };
+export type SegmentAsk = {
+  learner_id: string; unit: string; strategy: Strategy; request: string | null; scene: Scene | null; recent: Event[];
+};
 
 export const api = {
   start: (body: Start) => post<SessionView>("/sessions", body),
@@ -118,5 +123,6 @@ export const api = {
   unit: (id: string) => get<UnitPage>(`/units/${id}`),
   transcribe,
   plan: (text: string, context: PlanContext) => request<PlanReply>("POST", "/api/harness/plan", { text, context }),
+  segment: (body: SegmentAsk, signal: AbortSignal) => request<Reply>("POST", "/api/composer/segments", body, signal),
   graphOpened: (attempt: string) => post<void>(`/attempts/${attempt}/graph-opened`),
 };

@@ -27,6 +27,7 @@ class StartBody(_Body):
     path: str | None = None
     unit: str | None = None
     budget_s: Annotated[int, Field(ge=60, le=7200)] | None = None
+    after_exploring: bool = False
 
     @model_validator(mode="after")
     def one_target(self):
@@ -105,7 +106,7 @@ def _routes(sessions: Sessions, demo_mode: bool) -> APIRouter:
         if unit not in content.units:
             raise NotFound("There is no such unit.")
         with lock:
-            return sessions.start(body.learner_id, body.goal, unit, body.budget_s)
+            return sessions.start(body.learner_id, body.goal, unit, body.budget_s, after_exploring=body.after_exploring)
 
     @routes.get("/sessions")
     def list_sessions(learner_id: str) -> list[dict]:

@@ -106,7 +106,7 @@ def test_linked_actions():
 
 
 @pytest.mark.parametrize("text, strategy", [
-    ("Why did the two points disappear?", None), ("what if the ball is thrown harder", None),
+    ("Why?", None), ("Why did the two points disappear?", None), ("what if the ball is thrown harder", None),
     ("explain this using cricket", None), ("Explain it with a football, please", None), ("turn it upside down", None),
     ("another example", None), ("start with a problem", "problem_first"), ("show me the ball version", "problem_first")])
 def test_exploring(text, strategy):

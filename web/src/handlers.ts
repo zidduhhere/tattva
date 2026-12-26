@@ -1,10 +1,12 @@
 /** What each tool does. Buttons and spoken requests use the same functions. */
 import { type LessonSummary, type SessionView, api } from "./api";
+import { explore } from "./explore";
 import { currentLearner } from "./learner";
 import { lesson } from "./lesson";
 import { type Coefficient, type Coeffs, describe, equationText } from "./maths";
 import { Cannot, type Handlers } from "./orchestrator";
 import { goTo } from "./route";
+import { fill, showing, statement } from "./segment";
 import { keepSign, matchCoefficient, minus, nameOf } from "./targets";
 import { canSpeak, hush, speak } from "./voice";
 import { endTitle, pretty, unitName, when } from "./words";
@@ -162,6 +164,12 @@ export const handlers: Handlers = {
   },
 
   async undo() {
+    const exploring = explore.now.state;
+    if (exploring) {
+      if (exploring.history.length === 0) throw new Cannot("There's nothing to undo.");
+      explore.undo();
+      return { says: "Undone." };
+    }
     await openLesson();
     if (lesson.state.history.past.length === 0) throw new Cannot("There's nothing to undo.");
     lesson.dispatch({ type: "undo" });
@@ -176,6 +184,13 @@ export const handlers: Handlers = {
   },
 
   async read_aloud({ target }) {
+    const idea = explore.now.state;
+    if (idea) {
+      if (!canSpeak()) throw new Cannot("This browser can't read aloud.");
+      const { explanation, question } = showing(idea);
+      speak(target === "graph" ? statement(idea.scene) : [...explanation, question.text].map((text) => fill(text, idea.scene)).join(" "));
+      return { says: "" };
+    }
     const view = await openLesson();
     if (!canSpeak()) throw new Cannot("This browser can't read aloud.");
     const { exploring, explanation } = lesson.state.history.present;
@@ -194,7 +209,13 @@ export const handlers: Handlers = {
     return { says: "" };
   },
 
-  async explore() {
-    throw new Cannot("Open nature of roots first, then ask that.");
+  async explore({ request, strategy }) {
+    if (!explore.now.state) throw new Cannot("Open nature of roots first, then ask that.");
+    const reply = await explore.ask(request, strategy);
+    if (!reply) return { says: "" };
+    if (reply.choose) {
+      return { ask: "Let's use a sport instead. Which one?", options: reply.choose.map(({ label, request: ask }) => ({ label, args: { request: ask } })) };
+    }
+    return { says: reply.note ?? "Here's another way to see it." };
   },
 };

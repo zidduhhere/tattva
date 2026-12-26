@@ -120,7 +120,7 @@ export type Report = {
 };
 export const QUIET: Report = { busy: false, heard: "", message: "" };
 
-const EXAMPLES = ["Show the graph", "Give me a hint", "Explain this"];
+export const EXAMPLES = ["Show the graph", "Give me a hint", "Explain this"];
 const MOVED_ON = "You moved on to something else, so I left that request.";
 
 const BY: Record<By, string> = {
@@ -144,6 +144,7 @@ export class Commander {
     private handlers: Handlers,
     private attempt: () => string | null,
     private show: (report: Report) => void,
+    private examples: () => string[] = () => EXAMPLES,
   ) {}
 
   async ask(text: string) {
@@ -162,7 +163,7 @@ export class Commander {
     const report: Report = { busy: false, heard: text, message: "", understood: understood(reply) };
     if (this.attempt() !== attempt) return this.show({ ...report, message: MOVED_ON });
     if (reply.reason === "not_available") return this.show({ ...report, message: "Open a lesson first, then ask for that." });
-    if (reply.outcome !== "plan") return this.show({ ...report, message: "I didn't understand that. You could try:", examples: EXAMPLES });
+    if (reply.outcome !== "plan") return this.show({ ...report, message: "I didn't understand that. You could try:", examples: this.examples() });
     await this.carryOut(reply.actions, report, mine);
   }
 

@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { announce, command, hear, useReport } from "../commands";
+import { useExplore } from "../explore";
 import { MicProblem, type Recording, hush, record } from "../voice";
 
 /** Say or type what you want. The answer and any question back appear above the box. */
 export function CommandBar() {
   const report = useReport();
+  const exploring = useExplore().state !== null;
   const [text, setText] = useState("");
   const [recording, setRecording] = useState<Recording | null>(null);
   const starting = useRef(false);
@@ -65,7 +67,7 @@ export function CommandBar() {
       <form className="command-row" onSubmit={send}>
         <button type="button" className={recording ? "talk is-live" : "talk"} onClick={talk}>{recording ? "Stop and send" : "Talk"}</button>
         <input ref={box} aria-label="Ask Tattva" value={text} maxLength={300} autoComplete="off" enterKeyHint="send"
-          placeholder="Or type, like “show the graph”" onChange={(event) => setText(event.target.value)} />
+          placeholder={`Or type, like “${exploring ? "why does that happen?" : "show the graph"}”`} onChange={(event) => setText(event.target.value)} />
         <button type="submit">Ask</button>
       </form>
       {report.understood && !report.busy && !recording && <p className="understood" data-testid="understood">{report.understood}</p>}

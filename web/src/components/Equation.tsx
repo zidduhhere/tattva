@@ -1,7 +1,7 @@
 import katex from "katex";
 import { useMemo } from "react";
 
-const READABLE = /^(?:[0-9xykachD+\-*^()=.,<>\s²−–±]|or|and|so)*$/;
+const READABLE = /^(?:[0-9xykachtD+\-*^()=.,<>\s²−–±]|or|and|so)*$/;
 
 /** Turn what a student types into LaTeX. Anything unexpected is shown as plain text instead. */
 function toLatex(text: string): string | null {

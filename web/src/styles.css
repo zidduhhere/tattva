@@ -118,7 +118,7 @@ input[type="radio"] { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); f
 .grid text { font-size: 14px; fill: var(--ink-soft); }
 .curve { fill: none; stroke: var(--move); stroke-width: 4; stroke-linecap: round; pointer-events: none; }
 .curve-grab { fill: none; stroke: transparent; stroke-width: 44; pointer-events: stroke; }
-.root-dot { fill: var(--ink); }
+.root-dot { fill: var(--ink); pointer-events: none; }
 .handle { cursor: grab; outline: none; }
 .handle:active { cursor: grabbing; }
 .handle-reach { fill: transparent; }
@@ -134,9 +134,30 @@ input[type="radio"] { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); f
 .stepper output { background: #fdf0d9; border-radius: .3rem; padding: 0 .5rem; }
 .explanation { display: grid; gap: .9rem; }
 
+/* Exploring: explanations run down the left page while the scene stays beside them. */
+.scene, .scene-panel { display: grid; gap: .9rem; }
+.scene-panel { position: sticky; top: 1rem; }
+.scene-equation { font-size: 1.35rem; overflow-x: auto; }
+.curve.is-still { stroke: var(--ink); stroke-width: 3; }
+.line-name { font-size: 17px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 5; }
+.axis-name { font-size: 14px; fill: var(--ink-soft); paint-order: stroke; stroke: #fff; stroke-width: 4; }
+.meaning { border-left: 4px solid var(--tick); padding-left: .9rem; }
+.segment { display: grid; gap: .8rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); scroll-margin-bottom: 14rem; }
+.segment-question { font-weight: 600; }
+.is-earlier .segment-question { font-weight: 400; }
+.is-earlier, .made-by { color: var(--ink-soft); }
+.made-by { font-size: .95rem; }
+.explore { grid-template-rows: auto 1fr; }
+.explore .left-page { min-height: 0; border-radius: .35rem 0 0 0; padding-bottom: 1.25rem; }
+.explore .right-page { grid-area: 1 / 2 / span 2; }
+.explore .check { justify-items: start; padding-top: 0; border-radius: 0 0 0 .35rem; }
+.starts { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.starts button { padding-inline: .9rem; }
+[aria-pressed="true"] { background: #dfe8f6; box-shadow: inset 0 -3px 0 var(--ink); }
+
 /* The command bar stays in reach at the bottom of the screen. */
 body { padding-bottom: 13rem; }
-.command { position: fixed; inset: auto 0 0; z-index: 2; background: var(--ink); color: #fff; padding: .75rem 1.5rem; display: grid; gap: .5rem; }
+.command { position: fixed; inset: auto 0 0; z-index: 2; background: var(--ink); color: #fff; padding: .75rem 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .command > * { width: 100%; max-width: 52rem; margin: 0 auto; }
 .command-reply { display: grid; gap: .6rem; }
 .command-reply:empty { display: none; }
@@ -164,6 +185,9 @@ body { padding-bottom: 13rem; }
   .paths li { grid-template-columns: 1fr; gap: .6rem; }
   .page { padding-inline: 1.25rem; }
   .left-page { padding-left: 0; }
+  .scene-panel { position: static; }
+  .explore .right-page { grid-area: auto; }
+  .explore .check { padding-top: 1.25rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .mark { animation: pen .25s ease-out both; }

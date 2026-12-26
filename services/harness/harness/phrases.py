@@ -80,7 +80,7 @@ _UNIT = re.compile(r"(?P<verb>explain|open|start|take me to|go to|practise|teach
 
 
 # Questions about the idea on screen. The student's own words are passed on whole.
-_EXPLORE = re.compile(r"(?:why|what if|what happens (?:if|when)|how come)\b.+|explain (?:this|that|it) (?:using|with|through|in terms of) .+"
+_EXPLORE = re.compile(r"why(?: .+)?|(?:what if|what happens (?:if|when)|how come)\b.+|explain (?:this|that|it) (?:using|with|through|in terms of) .+"
                       r"|(?:turn|flip) (?:it|this|that|the curve) (?:upside down|over)|(?:show me |give me )?another (?:example|one)")
 _START = [("problem_first", r"(?:start with|show me|try) (?:a |the )?(?:problem|ball)(?: version| first)?"),
           ("intuition_first", r"(?:start with|show me|try) (?:the )?(?:bowl|water|picture)(?: version| first)?"),

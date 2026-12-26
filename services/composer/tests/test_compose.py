@@ -144,6 +144,8 @@ def test_opening_a_starting_point():
     client, _ = service(Infer())
     reply = client.post("/api/composer/segments", json=BODY).json()
     assert reply["segment"]["level"] == "L1" and reply["model"] is None and reply["ms"] >= 0
+    principles = UNIT["principles"]
+    assert reply["meanings"] == [principles["no_roots"], principles["one_root"], principles["two_roots"]]   # for 0, 1, 2 crossings
 
 
 def test_the_state_comes_from_learning_and_the_learner_is_not_passed_on():
