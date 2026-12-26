@@ -292,7 +292,7 @@ Units and activities live in [knowledge_base](https://github.com/zidduhhere/know
 | Unusual requests aren't understood | Check that `ollama list` shows `llama3.1` and that Ollama is running |
 | Handwriting can't be read | It needs a Groq key, and free accounts allow only a few pages a minute |
 | Port 8080 is taken | In `compose.yaml`, change `127.0.0.1:8080:8080` to another first port, such as `127.0.0.1:8090:8080` |
-| Exploring the nature of roots fails | It needs the starting points on the `starting-points` branch of `knowledge_base`, which may not be published yet |
+| "Exploring needs newer teaching content" | It needs the starting points on the `starting-points` branch of `knowledge_base`, which may not be published yet. `docker compose logs composer` names what is missing. |
 
 ## Limits
 

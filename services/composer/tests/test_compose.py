@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from composer.compose import Cache, ModelDown, Reply, build_prompt, compose, pick_level
+from composer.content import lacking
 from composer.main import create_app
 from composer.scenes import open_entry
 
@@ -172,3 +173,30 @@ def test_learning_down_means_no_exploring():
         raise httpx.ConnectError("refused")
     client = TestClient(create_app(infer=Infer(), permission=down, cache=Cache()))
     assert client.post("/api/composer/segments", json=BODY).status_code == 503
+
+
+def test_teaching_content_without_starting_points_turns_exploring_off(monkeypatch, caplog):
+    """An older knowledge base must not stop the rest of the app, and must say what is missing."""
+    old = {key: value for key, value in UNIT.items() if key not in ("pedagogical_entries", "principles")}
+    monkeypatch.setattr("composer.main.load_unit", lambda name: old)
+    client, _ = service(Infer())
+    assert "pedagogical_entries" in caplog.text and "root_nature" in caplog.text
+    assert client.get("/health").json() == {"status": "ok", "exploring": False}
+    reply = client.post("/api/composer/segments", json=BODY)
+    assert (reply.status_code, reply.json()["detail"]) == (503, "Exploring needs newer teaching content. Lessons still work.")
+    assert client.post("/api/composer/page", json={"topic": None, "minutes": None, "exam": None, "unfinished": None, "next": None}).status_code == 200
+
+
+@pytest.mark.parametrize("damage, missing", [
+    (lambda unit: unit["pedagogical_entries"].pop("problem_first"), "problem_first"),
+    (lambda unit: unit["pedagogical_entries"]["experience_first"].pop("scene"), "experience_first"),
+    (lambda unit: unit["principles"].pop("one_root"), "one_root"),
+])
+def test_what_is_missing_is_named(damage, missing):
+    unit = copy.deepcopy(UNIT)
+    damage(unit)
+    assert missing in lacking(unit)
+
+
+def test_the_current_teaching_content_has_everything():
+    assert lacking(UNIT) is None

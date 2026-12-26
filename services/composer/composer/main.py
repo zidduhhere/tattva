@@ -1,5 +1,6 @@
 """HTTP routes. Every segment needs permission from the learning service first."""
 
+import logging
 import os
 import time
 from collections.abc import Awaitable, Callable
@@ -10,12 +11,13 @@ from fastapi import FastAPI, HTTPException
 from pydantic import Field
 
 from .compose import Cache, Infer, ModelDown, Reply, compose, reply_schema
-from .content import load_unit, unit_names
+from .content import CROSSINGS, lacking, load_unit, unit_names
 from .pages import PageText, Wish, opening
 from .scenes import safe_scene
 from .segment import Closed, Scene
 
 UNITS = ("root_nature",)        # the units with starting points
+log = logging.getLogger("uvicorn.error")
 Permission = Callable[[str, str], Awaitable[dict]]
 
 
@@ -64,12 +66,18 @@ def _harness(unit: dict) -> Infer:
 
 def create_app(infer: Infer | None = None, permission: Permission = _ask_learning, cache: Cache | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    units = {name: load_unit(name) for name in UNITS}
+    units = {}
+    for name in UNITS:
+        unit = load_unit(name)
+        if missing := lacking(unit):        # lessons don't need it, so the rest of the app still starts
+            log.error("Exploring %s is off: the knowledge base lacks its %s. Update knowledge_base.", name, missing)
+        else:
+            units[name] = unit
     saved = cache or Cache(os.environ.get("CACHE", ":memory:"))
 
     @app.get("/health")
     def health() -> dict:
-        return {"status": "ok"}
+        return {"status": "ok", "exploring": len(units) == len(UNITS)}
 
     @app.post("/api/composer/page")
     def page(body: Wish) -> PageText:
@@ -80,6 +88,8 @@ def create_app(infer: Infer | None = None, permission: Permission = _ask_learnin
     @app.post("/api/composer/segments")
     async def segments(body: SegmentBody) -> dict:
         started = time.perf_counter()
+        if body.unit in UNITS and body.unit not in units:
+            raise HTTPException(503, "Exploring needs newer teaching content. Lessons still work.")
         unit = units.get(body.unit)
         if unit is None or body.strategy not in unit["pedagogical_entries"]:
             raise HTTPException(404, "There is no such starting point.")
@@ -99,7 +109,7 @@ def create_app(infer: Infer | None = None, permission: Permission = _ask_learnin
         result = await compose(body.request, unit, body.strategy, body.scene, allowed["state"],
                                [event.model_dump() for event in body.recent], infer or _harness(unit), saved)
         return {"segment": result.segment.model_dump() if result.segment else None, "model": result.model, "note": result.note,
-                "choose": result.choose, "meanings": [unit["principles"][name] for name in ("no_roots", "one_root", "two_roots")],
+                "choose": result.choose, "meanings": [unit["principles"][name] for name in CROSSINGS],
                 "ms": round((time.perf_counter() - started) * 1000)}
 
     return app
