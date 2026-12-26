@@ -96,3 +96,18 @@ test("outside a lesson, lesson tools say what to do", async () => {
     await expect(handlers[name]({} as never)).rejects.toThrow("Open a lesson first");
   }
 });
+
+test("a request made while work is being checked waits, then acts on the result", async () => {
+  lesson.show({ ...VIEW, graph_locked: true });
+  let marked!: () => void;
+  vi.spyOn(api, "submit").mockImplementation(() => new Promise((resolve) => {
+    marked = () => resolve({ revision: 1, session: { ...VIEW, phase: "recap", graph_locked: false } });
+  }));
+  const submitting = lesson.submit({ lines: ["x=1"] });
+  const showing = handlers.show_graph({ source: null, position: "beside" });
+  await Promise.resolve();
+  marked();
+  await submitting;
+  expect(await showing).toMatchObject({ gives: "graph" });
+  expect(lesson.state.busy).toBe(false);
+});

@@ -21,6 +21,8 @@ class LessonStore {
   private listeners = new Set<() => void>();
   private unsaved: { draft?: unknown; layout?: unknown } = {};
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private last: Promise<void> = Promise.resolve();
+  private waiting = 0;
   private submission: { key: string; id: string } | null = null;
 
   constructor() {
@@ -43,24 +45,32 @@ class LessonStore {
 
   /** Show what the server last said. A different question brings its own layout and history. */
   show(view: SessionView | null) {
-    if (!view) return this.set({ ...EMPTY, history: openLayout() });
+    if (!view) return this.set({ ...EMPTY, history: openLayout(), busy: this.waiting > 0 });
     if (view.attempt?.id === this.state.view?.attempt?.id && view.session_id === this.state.view?.session_id) return this.set({ view });
     const curve = view.activity && parseEquation(view.activity.equation);
     const history = openLayout(view.layout, curve ? controlsFor(curve, view.controls) : undefined);
     this.set({ view, curve, history, selection: null, problem: null });
   }
 
-  /** One request at a time. Errors go to the caller. */
-  private async call(action: () => Promise<SessionView | void>) {
-    if (this.state.busy) throw new ApiError(0, "Still working on the last thing. Try again in a moment.");
+  /** One request at a time, in order. Errors go to the caller. */
+  private call(action: () => Promise<SessionView | void>): Promise<void> {
+    this.waiting += 1;
     this.set({ busy: true });
-    try {
-      const view = await action();
-      if (view) this.show(view);
-    } finally {
-      this.set({ busy: false });
-    }
+    const mine = this.last.then(async () => {
+      try {
+        const view = await action();
+        if (view) this.show(view);
+      } finally {
+        this.waiting -= 1;
+        this.set({ busy: this.waiting > 0 });
+      }
+    });
+    this.last = mine.catch(() => {});
+    return mine;
   }
+
+  /** Resolves once everything asked for so far has been answered. */
+  settled = () => this.last;
 
   start = (body: Start) => this.call(async () => { await this.flush(); return api.start(body); });
 

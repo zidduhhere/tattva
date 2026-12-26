@@ -11,7 +11,9 @@ import { endTitle, pretty, unitName, when } from "./words";
 
 const LESSON_LENGTH_S = 600;
 
-function openLesson(): SessionView {
+/** Wait for anything still being answered, so the action works on what is true now. */
+async function openLesson(): Promise<SessionView> {
+  await lesson.settled();
   const { view } = lesson.state;
   if (!view || view.status !== "active" || view.phase === "done") throw new Cannot("Open a lesson first, then ask for that.");
   return view;
@@ -20,7 +22,7 @@ function openLesson(): SessionView {
 const equation = () => lesson.state.view?.activity?.equation ?? "";
 
 async function openGraph(position: "beside" | "below") {
-  const view = openLesson();
+  const view = await openLesson();
   const { curve, history } = lesson.state;
   if (!curve) throw new Cannot("This question has no curve to draw yet, because one of its numbers is unknown.");
   if (view.graph_locked) throw new Cannot("Make your prediction first. The graph opens after you check your answer.");
@@ -69,8 +71,9 @@ export const handlers: Handlers = {
   },
 
   async next_activity() {
+    await lesson.settled();
     const { view } = lesson.state;
-    if (view?.outcome !== "achieved") openLesson();
+    if (view?.outcome !== "achieved") await openLesson();
     await lesson.act("next");
     const after = lesson.state.view!;
     return { says: after.phase === "done" ? `${endTitle(after)}.` : "Here's the next question.", gives: equation() };
@@ -78,7 +81,7 @@ export const handlers: Handlers = {
 
   async pause_session() {
     hush();
-    openLesson();
+    await openLesson();
     await lesson.act("pause");
     return { says: "Paused. Your work is saved." };
   },
@@ -90,20 +93,20 @@ export const handlers: Handlers = {
   },
 
   async request_hint() {
-    const { phase } = openLesson();
+    const { phase } = await openLesson();
     if (phase === "recap") throw new Cannot("This question is finished, and the full solution is on screen.");
     await lesson.hint();
     return { says: "Here's a hint." };
   },
 
   async show_solution() {
-    if (openLesson().phase === "recap") return { says: "The solution is already on screen." };
+    if ((await openLesson()).phase === "recap") return { says: "The solution is already on screen." };
     await lesson.solution();
     return { says: "Here's how it works." };
   },
 
   async explain_unit({ unit }) {
-    const view = openLesson();
+    const view = await openLesson();
     const { history, selection } = lesson.state;
     const current = view.activity!.unit;
     let target = unit ?? (selection === "graph" && history.present.graph ? "graph_roots" : selection ? current : null);
@@ -125,7 +128,7 @@ export const handlers: Handlers = {
   },
 
   async make_adjustable({ coefficient, value }) {
-    openLesson();
+    await openLesson();
     const { coeffs, found } = await findNumber(value, coefficient);
     if (found.length > 1) return whichNumber(value, coeffs, found);
     lesson.dispatch({ type: "makeAdjustable", coefficient: found[0]! });
@@ -133,7 +136,7 @@ export const handlers: Handlers = {
   },
 
   async set_coefficient({ coefficient, from_value, value }) {
-    openLesson();
+    await openLesson();
     const { coeffs, found } = await findNumber(from_value, coefficient);
     if (found.length > 1) return whichNumber(from_value, coeffs, found);
     const name = found[0]!;
@@ -146,7 +149,7 @@ export const handlers: Handlers = {
   },
 
   async hide_component({ target }) {
-    openLesson();
+    await openLesson();
     const { graph, explanation } = lesson.state.history.present;
     const showing = [graph && "graph", explanation && "explanation"].filter(Boolean) as ("graph" | "explanation")[];
     if (!target && showing.length > 1) {
@@ -159,21 +162,21 @@ export const handlers: Handlers = {
   },
 
   async undo() {
-    openLesson();
+    await openLesson();
     if (lesson.state.history.past.length === 0) throw new Cannot("There's nothing to undo.");
     lesson.dispatch({ type: "undo" });
     return { says: "Undone." };
   },
 
   async redo() {
-    openLesson();
+    await openLesson();
     if (lesson.state.history.future.length === 0) throw new Cannot("There's nothing to redo.");
     lesson.dispatch({ type: "redo" });
     return { says: "Redone." };
   },
 
   async read_aloud({ target }) {
-    const view = openLesson();
+    const view = await openLesson();
     if (!canSpeak()) throw new Cannot("This browser can't read aloud.");
     const { exploring, explanation } = lesson.state.history.present;
     const chosen = target ?? lesson.state.selection ?? "question";
