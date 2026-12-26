@@ -57,6 +57,23 @@ class Sessions:
                 self._advance(session)
         return self.view(session_id)
 
+    def journey(self, learner_id: str) -> dict:
+        """Where the student is in the topic. A skill is behind them once they finished it here, or showed it elsewhere."""
+        lessons = self.lessons(learner_id)
+        states = self.states(learner_id)
+        done = {s["unit"] for s in lessons if s["goal"] == "learn" and s["outcome"] == "achieved"}
+        left = [unit for unit in self.content.journey() if unit not in done and states[unit] != "DEMONSTRATED"]
+        return {"new": not lessons, "next": left[0] if left else None}
+
+    def carry_on(self, learner_id: str) -> dict:
+        for lesson in self.lessons(learner_id):
+            if lesson["goal"] == "learn" and lesson["status"] != "ended":
+                return self.resume(lesson["session_id"])
+        unit = self.journey(learner_id)["next"]
+        if unit is None:
+            raise NotNow("You've been through every skill in this topic.")
+        return self.start(learner_id, "learn", unit, None)
+
     def next(self, session_id: str) -> dict:
         session = self._current(session_id)
         phase = self._phase(session)
@@ -100,12 +117,14 @@ class Sessions:
 
     def _begin(self, session: dict, position: int, step: Start) -> None:
         """Keep a copy of the question, so later edits cannot change how it is marked."""
+        taught = session["goal"] == "learn" and step.role == "main"       # the explanation is beside it, so it is helped
         self.store.insert(
-            "attempt", id=uuid4().hex, session_id=session["id"], position=position, role=step.role,
+            "attempt", id=uuid4().hex, session_id=session["id"], position=position, role=step.role, assisted=int(taught),
             repeat=int(step.repeat), activity=self.content.activities[step.activity_id],
             hints=self.content.hints(step.activity_id), probe=self.content.probe(step.activity_id),
             started_at=self._now())
-        self.store.update("session", session["id"], draft=[], layout={})   # an open graph could show the next answer
+        # Everything else is cleared: an open graph could show the next answer.
+        self.store.update("session", session["id"], draft=[], layout={"explanation": session["unit"]} if taught else {})
 
     def _close(self, session: dict, outcome: str, reason: str | None = None) -> None:
         self.store.update("session", session["id"], status="ended",

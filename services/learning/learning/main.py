@@ -51,6 +51,10 @@ class SubmissionBody(_Body):
     content: dict
 
 
+class JourneyBody(_Body):
+    learner_id: str
+
+
 class ExploreBody(_Body):
     learner_id: str
     unit: str
@@ -116,6 +120,16 @@ def _routes(sessions: Sessions, demo_mode: bool) -> APIRouter:
     def list_sessions(learner_id: str) -> list[dict]:
         with lock:
             return sessions.lessons(learner_id)
+
+    @routes.get("/journey")
+    def journey(learner_id: str) -> dict:
+        with lock:
+            return sessions.journey(learner_id)
+
+    @routes.post("/journey")
+    def carry_on(body: JourneyBody) -> dict:
+        with lock:
+            return sessions.carry_on(body.learner_id)
 
     @routes.get("/sessions/{session_id}")
     def view(session_id: str) -> dict:

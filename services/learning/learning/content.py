@@ -27,6 +27,10 @@ class Content:
         controls = self.units[unit].get("representation", {}).get("controls")
         return {c["name"]: {"min": c["min"], "max": c["max"]} for c in controls} if controls else None
 
+    def journey(self) -> list[str]:
+        """Every skill once, in the order the map's paths teach them."""
+        return list(dict.fromkeys(unit for path in self.paths.values() for unit in path))
+
     def hints(self, activity_id: str) -> list[str]:
         """H1 to H5: three for the family of questions, then two for this one."""
         activity = self.activities[activity_id]

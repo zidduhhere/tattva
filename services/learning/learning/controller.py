@@ -8,7 +8,7 @@ from .content import Content
 
 RECAP_S = 60
 
-Goal = Literal["quick_revision", "doubt_resolution"]
+Goal = Literal["quick_revision", "doubt_resolution", "learn"]        # learn: one skill of the journey
 Role = Literal["main", "support", "check", "practice"]
 
 SUPPORT_UNIT = {
