@@ -177,3 +177,29 @@ def test_nothing_else_can_be_marked(text):
 
 def test_a_known_skill_still_opens_that_skill():
     assert heard("open root solving", STARTING) == [("open_unit", {"unit": "root_solving"})]
+
+
+@pytest.mark.parametrize("text", ["yes", "Yes please.", "yeah", "sure", "OK", "yes, let's carry on", "carry on", "let's go", "go on", "I'm ready"])
+def test_yes_carries_on_when_tattva_has_asked(text):
+    assert heard(text, STARTING) == [("resume_session", {"when": "latest"})]
+
+
+@pytest.mark.parametrize("text", ["yes", "sure", "ok", "no"])
+def test_a_bare_yes_or_no_means_nothing_in_a_lesson(text):
+    assert heard(text, [*IN_LESSON, "start_lesson"]) is None
+
+
+@pytest.mark.parametrize("text", ["no", "No thanks.", "not now", "something else", "no, something else"])
+def test_no_asks_what_they_would_like_instead(text):
+    assert heard(text, STARTING) == wish()
+    validate(match_phrases(text, True, STARTING).as_dict(), STARTING)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("I have an exam tomorrow", wish(exam="tomorrow")),
+    ("exam today, factorising for 20 minutes", wish("factorisation", 20, "today")),
+    ("I only have 5 minutes left", [("set_time", {"minutes": 5})]),
+    ("factorising", None),
+])
+def test_an_exam_can_come_up_in_the_middle_of_a_lesson(text, expected):
+    assert heard(text, [*IN_LESSON, "start_lesson"]) == expected

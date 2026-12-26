@@ -144,17 +144,34 @@ def _wish(text: str, available: Collection[str]) -> Plan | None:
             return None
     if (when and not exam) or not (topic or exam or minutes is not None):
         return None
-    if "start_lesson" in available:
+    if "start_lesson" in available and (exam or "set_time" not in available):       # in a lesson, only an exam starts another
         return Plan("plan", [Action("a1", "start_lesson", {"topic": topic, "minutes": minutes, "exam": (when or "later") if exam else None})])
     if "set_time" in available and minutes is not None and not topic:
         return Plan("plan", [Action("a1", "set_time", {"minutes": minutes})])
     return None
 
 
+# Answers to Tattva's own question before a lesson. Inside one, a bare yes or no could mean anything.
+_YES = re.compile(r"(?:(?:yes|yeah|yep|yup|sure|ok|okay|alright|please|let's|lets|go|go on|go ahead|carry on|continue|start|begin"
+                  r"|do it|do that|i'm ready|ready|sounds good|why not)\s*)+")
+_NO = re.compile(r"(?:(?:no|nope|nah|not now|not today|thanks|thank you|something else|anything else|not that)\s*)+")
+
+
+def _answer(text: str, available: Collection[str]) -> Plan | None:
+    if "start_lesson" not in available or "set_time" in available:
+        return None
+    said = re.sub(r"[\s,;.!?]+", " ", _tidy(text)).strip()
+    if _YES.fullmatch(said):
+        return Plan("plan", [Action("a1", "resume_session", {"when": "latest"})])
+    if _NO.fullmatch(said):
+        return Plan("plan", [Action("a1", "start_lesson", {"topic": None, "minutes": None, "exam": None})])
+    return None
+
+
 def match_phrases(text: str, exploring: bool = False, available: Collection[str] = ()) -> Plan | None:
     if exploring and (plan := _exploring(text)):
         return plan
-    return _listed(text) or _wish(text, available)
+    return _answer(text, available) or _listed(text) or _wish(text, available)
 
 
 def _listed(text: str) -> Plan | None:
