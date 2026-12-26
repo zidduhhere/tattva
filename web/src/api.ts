@@ -1,0 +1,95 @@
+/** Types and calls for the learning service. One function per route. */
+
+export type Goal = "quick_revision" | "doubt_resolution";
+export type Phase = "attempting" | "pending" | "reflection" | "recap" | "done";
+export type State = "UNKNOWN" | "REVIEW_REQUIRED" | "DEMONSTRATED" | "EMERGING" | "ASSISTED";
+export type RootNature = "two_distinct" | "one_repeated" | "no_real";
+
+export type Content =
+  | { lines: string[] }
+  | { numbers: number[] }
+  | { number: number }
+  | { choice: boolean | number }
+  | { choice: RootNature; reason: number | null }
+  | { op: "<" | ">"; bound: number };
+
+export type Activity = {
+  id: string; unit: string; kind: string; prompt: string; accessible_prompt: string; equation: string;
+  duration_s: number; proposed?: [number, number]; target?: RootNature;
+  reason?: { question: string; choices: string[] };
+};
+
+export type LineStatus = "correct" | "incorrect" | "follows" | "unchecked" | "cannot_judge" | "not_marked";
+
+export type Evaluation = {
+  result: "correct" | "incorrect" | "incomplete" | "cannot_judge";
+  answer_correct: boolean | null;
+  lines: { text: string; status: LineStatus; note: string | null }[];
+  first_error: { line: number | null; error: string; detail: Record<string, unknown> | null; after_gap: boolean } | null;
+  missing_roots: number[];
+};
+
+export type Attempt = {
+  id: string; role: "main" | "support" | "check" | "practice"; repeat: boolean; revision: number;
+  assisted: boolean; hints: string[]; content: Content | null; evaluation: Evaluation | null; probe: string | null;
+};
+
+export type SessionView = {
+  session_id: string; learner: { id: string; name: string }; sample: boolean; goal: Goal; unit: string;
+  status: "active" | "paused" | "ended"; outcome: "achieved" | "partial" | "unmet" | "resolved_unverified" | null;
+  end_reason: "no_time" | "no_more_questions" | null; phase: Phase; remaining_s: number | null;
+  activity: Activity | null; attempt: Attempt | null; graph_locked: boolean;
+  solution: { steps: string[]; answer: unknown; reason?: string } | null;
+  layout: Record<string, unknown>; draft: unknown; knowledge_version: string;
+};
+
+export type LessonSummary = {
+  session_id: string; unit: string; goal: Goal; status: SessionView["status"]; outcome: SessionView["outcome"];
+  updated_at: string; sample: boolean;
+};
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+const BASE = "/api/learning";
+
+export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  let reply: Response;
+  try {
+    reply = await fetch(url, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Tattva can't be reached.");
+  }
+  if (!reply.ok) {
+    const detail = await reply.json().then((b) => b.detail, () => null);
+    throw new ApiError(reply.status, typeof detail === "string" ? detail : "Something went wrong. Try again.");
+  }
+  return reply.status === 204 ? (undefined as T) : reply.json();
+}
+
+const post = <T,>(path: string, body?: unknown) => request<T>("POST", BASE + path, body);
+const get = <T,>(path: string) => request<T>("GET", BASE + path);
+
+export type Start = { learner_id: string; goal: Goal; path?: string; unit?: string; budget_s: number | null };
+
+export const api = {
+  start: (body: Start) => post<SessionView>("/sessions", body),
+  lessons: (learner: string) => get<LessonSummary[]>(`/sessions?learner_id=${encodeURIComponent(learner)}`),
+  session: (id: string) => get<SessionView>(`/sessions/${id}`),
+  act: (id: string, action: "pause" | "resume" | "next" | "end" | "confirm-resolved") =>
+    post<SessionView>(`/sessions/${id}/${action}`),
+  saveWorkspace: (id: string, body: { draft?: unknown; layout?: unknown }) =>
+    request<void>("PUT", `${BASE}/sessions/${id}/workspace`, body),
+  submit: (attempt: string, body: { submission_id: string; expected_revision: number; content: Content }) =>
+    post<{ revision: number; session: SessionView }>(`/attempts/${attempt}/submissions`, body),
+  hint: (attempt: string) => post<{ level: number; text: string; last: boolean }>(`/attempts/${attempt}/hint`),
+  solution: (attempt: string) => post<SessionView>(`/attempts/${attempt}/solution`),
+  graphOpened: (attempt: string) => post<void>(`/attempts/${attempt}/graph-opened`),
+};

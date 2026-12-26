@@ -289,3 +289,15 @@ def test_refused_answer_keeps_the_draft(student):
     student.save(draft=["(x-2)(x-3)=0"])
     student.submit(content={"numbers": [2, 3]})
     assert student.reload()["draft"] == ["(x-2)(x-3)=0"]
+
+
+def test_guests_are_separate(http):
+    Student(http, "guest-one").start()
+    assert http.get("/api/learning/sessions?learner_id=guest-two").json() == []
+
+
+def test_a_new_question_closes_the_graph(student):
+    student.start()
+    student.submit(*RIGHT)
+    student.save(layout={"graph": "beside"})
+    assert student.session("next").json()["layout"] == {}

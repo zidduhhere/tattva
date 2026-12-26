@@ -1,5 +1,6 @@
 """Session rules: what a student may do now, and what each action saves."""
 
+import re
 from collections.abc import Callable
 from datetime import datetime
 from uuid import uuid4
@@ -11,7 +12,7 @@ from .marking import BadContent, MarkerDown
 from .parent import parent_card
 from .store import Store
 
-LEARNERS = {"arjun": "Arjun", "guest": "Guest"}
+_LEARNER_ID = re.compile(r"arjun|guest(-[a-z0-9]{1,24})?")     # fictional learners only
 CORRECTIONS = 1
 LONGEST_GAP_S = 30      # the browser saves every few seconds, so a longer gap means nobody was there
 GRAPH_UNITS = ("root_nature", "graph_roots")
@@ -87,7 +88,7 @@ class Sessions:
             repeat=int(step.repeat), activity=self.content.activities[step.activity_id],
             hints=self.content.hints(step.activity_id), probe=self.content.probe(step.activity_id),
             started_at=self._now())
-        self.store.update("session", session["id"], draft=[])
+        self.store.update("session", session["id"], draft=[], layout={})   # an open graph could show the next answer
 
     def _close(self, session: dict, outcome: str, reason: str | None = None) -> None:
         self.store.update("session", session["id"], status="ended",
@@ -236,7 +237,7 @@ class Sessions:
         finished = phase in ("recap", "done")
         return {
             "session_id": session_id,
-            "learner": {"id": session["learner_id"], "name": LEARNERS[session["learner_id"]]},
+            "learner": {"id": session["learner_id"], "name": learner_name(session["learner_id"])},
             "sample": bool(session["sample"]),
             "goal": session["goal"],
             "unit": session["unit"],
@@ -281,11 +282,11 @@ class Sessions:
         self._learner(learner_id)
         lessons = self.lessons(learner_id)
         if not lessons:
-            return parent_card(LEARNERS[learner_id], None, [], [], None, self.content)
+            return parent_card(learner_name(learner_id), None, [], [], None, self.content)
         self._finish_marking(lessons[0]["session_id"])
         session = self._session(lessons[0]["session_id"])
         attempts = self._attempts(session["id"])
-        return parent_card(LEARNERS[learner_id], session, attempts, [_summary(a) for a in attempts],
+        return parent_card(learner_name(learner_id), session, attempts, [_summary(a) for a in attempts],
                            self._phase(session), self.content)
 
     def topic(self, learner_id: str) -> dict:
@@ -326,7 +327,7 @@ class Sessions:
         return self.clock().isoformat()
 
     def _learner(self, learner_id: str) -> None:
-        if learner_id not in LEARNERS:
+        if not _LEARNER_ID.fullmatch(learner_id):
             raise NotFound("There is no such learner.")
 
     def _session(self, session_id: str) -> dict:
@@ -396,6 +397,10 @@ class Sessions:
             "SELECT a.activity, a.started_at FROM attempt a JOIN session s ON s.id = a.session_id "
             "WHERE s.learner_id = ? AND s.id != ? ORDER BY a.started_at", session["learner_id"], session["id"])
         return {row["activity"]["id"]: datetime.fromisoformat(row["started_at"]) for row in rows}
+
+
+def learner_name(learner_id: str) -> str:
+    return learner_id.split("-")[0].capitalize()
 
 
 def _counted(attempt: dict) -> list[dict]:

@@ -27,5 +27,14 @@ services:
       marker:
         condition: service_healthy
 
+  web:
+    build: web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      learning:
+        condition: service_healthy
+
 volumes:
   lessons:
