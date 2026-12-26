@@ -111,7 +111,14 @@ Things to say or type:
 | Change your mind | "Undo", "Redo" |
 | Explore | "Why?", "What if the curve opened downwards?", "Explain this using cricket" |
 
-Requests can be joined: "Show the graph and change the six to four."
+Ask for something bigger, and Tattva works through it in steps:
+
+- "I have an exam tomorrow and twenty minutes. Make me a plan and get me started."
+- "Show me the graph, make the last number nine, and tell me what happens to the roots."
+- "Check my work, and if something's off, help me see why."
+- "Write down the steps for this kind of question."
+
+Tattva can also write on the page and circle things on it. "Take your note away" clears what it wrote.
 
 | Key | Does |
 |---|---|
@@ -151,18 +158,19 @@ flowchart LR
 
 1. While the student talks, a small speech model in the harness writes the words. What is on screen and the student's progress are fetched meanwhile, and anything they do on the page is sent beside the sound.
 2. The first short pause starts the answer. If the student goes on, it is thrown away. After a drawing it waits for the end of the turn, because pictures are few.
-3. A phrase the harness knows is carried out without a model. Anything else goes to `gpt-oss-120b` on Groq, in one call, which either talks or calls a tool. If the student has just drawn something, a model that takes pictures answers instead.
-4. The model may only call the tools in [`tools.json`](services/harness/tools.json), and the harness checks every call. It also checks every sentence, so that Tattva never says an answer is right or gives one away.
-5. The harness makes the voice a sentence at a time. The browser plays it, or carries out the actions, and can undo most of them.
+3. A plain control, such as "pause" or "undo", is carried out without a model. Anything else goes to `gpt-oss-120b` on Groq, which either talks or takes one step with a tool. If the student has just drawn something, a model that takes pictures answers instead.
+4. The browser carries out the step and sends back what really happened, even if it failed. The model then takes the next step or answers. A request can take up to six steps, and a new request ends it at once.
+5. The model may only use the tools in [`tools.json`](services/harness/tools.json) and one that looks up notes. The harness checks every step, every sentence and every line written on the page, so that Tattva never says an answer is right or gives one away.
+6. The harness makes the voice a sentence at a time, and the browser plays it.
 
-The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](docs/decisions/0002-one-call-conversation.md) and [ADR-0003](docs/decisions/0003-voice-and-page.md).
+The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](docs/decisions/0002-one-call-conversation.md), [ADR-0003](docs/decisions/0003-voice-and-page.md) and [ADR-0004](docs/decisions/0004-steps-with-results.md).
 
 ### Models
 
 | Job | Model | Runs on |
 |---|---|---|
 | Hearing | Kroko streaming model for English | harness container |
-| Conversation and requests | `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` | Groq |
+| Conversation and requests | `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`, then `qwen/qwen3.8-27b` | Groq |
 | Requests without a Groq key | `llama3.1` | laptop |
 | Writing explanations | `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` | Groq |
 | Reading handwriting | `qwen/qwen3.8-27b` | Groq |
@@ -188,10 +196,10 @@ The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](doc
 | `GROQ_API_KEY` | harness | empty | Turns on the cloud models |
 | `READ_MODEL` | harness | `qwen/qwen3.8-27b` | Reads handwriting. A preview model, so it may change. |
 | `VOICE` | harness | `p225` | Who Tattva sounds like: `p225`, `p248`, `p251` or `p294` |
-| `CLOUD_EYES_MODEL`, `CLOUD_EYES_TIMEOUT_S` | harness | `qwen/qwen3.8-27b`, 5 | Answers questions about a drawing |
+| `CLOUD_EYES_MODEL`, `CLOUD_EYES_TIMEOUT_S` | harness | `qwen/qwen3.8-27b`, 5 | Answers questions about a drawing, and other requests when the two models below are used up |
 | `LOCAL_MODEL` | harness | `llama3.1` | The Ollama model |
 | `OLLAMA_URL` | harness | `http://host.docker.internal:11434` | Where Ollama runs |
-| `ROUTER_ORDER` | harness | `cloud_large,cloud_small` with a Groq key, `local` without | Who answers, in order |
+| `ROUTER_ORDER` | harness | `cloud_large,cloud_small,cloud_spare` with a Groq key, `local` without | Who answers, in order |
 | `CLOUD_SMALL_MODEL`, `CLOUD_LARGE_MODEL` | harness | `openai/gpt-oss-20b`, `openai/gpt-oss-120b` | The two Groq models |
 | `LOCAL_TIMEOUT_S` | harness | 8 | Seconds before the next model is tried |
 | `CLOUD_SMALL_TIMEOUT_S`, `CLOUD_LARGE_TIMEOUT_S` | harness | 4, 6 | The same, for Groq |
@@ -204,7 +212,7 @@ The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](doc
 - The app is reachable only from the laptop it runs on. It has no accounts or sign-in, so don't put it on the internet as it is.
 - Sound is held in memory while a sentence is understood, and never saved.
 - During a voice conversation, the page is shared with the harness only after the student does something on it. A picture goes to Groq only when they have drawn something and then asked a question that needs a model. Typed working goes as text. Neither is saved by Tattva.
-- With a Groq key, unfamiliar sentences, pictures of handwriting, unfamiliar requests and questions asked while exploring can be sent to Groq. Without a key, nothing is.
+- With a Groq key, most of what the student says or types, pictures of handwriting, and questions asked while exploring can be sent to Groq. Without a key, nothing is.
 - Lessons are saved in a Docker volume on the laptop.
 - The Groq key goes only to the harness. `.env` is ignored by git.
 - Use the made-up learners. Don't enter a real child's name, voice or work.
@@ -278,7 +286,7 @@ All paths go through `http://127.0.0.1:8080`.
 | `POST /api/learning/demo/reset` | Load Arjun's sample lesson |
 | `WS /api/harness/listen` | Live voice: 16 kHz, 16-bit mono sound and changes to the page in, words and answers out |
 | `POST /api/harness/speak` | One sentence as sound: 24 kHz, 16-bit mono |
-| `POST /api/harness/plan` | Turn a request into checked actions, or something to say |
+| `POST /api/harness/plan` | The next step of a request, or something to say. `done` holds the steps so far. `?models=false` understands known phrases only. |
 | `POST /api/harness/read` | Read a picture of handwriting |
 | `POST /api/composer/page` | The opening words of the topic page |
 | `POST /api/composer/segments` | One new explanation |
@@ -297,7 +305,7 @@ Units and activities live in [knowledge_base](https://github.com/zidduhhere/know
 |---|---|
 | A service doesn't start | `docker compose logs <service>`. Check that `knowledge_base` sits beside `tattva`. |
 | "The microphone is blocked" | Allow the microphone from Chrome's address bar, then tap the voice button again |
-| Tattva says it can't chat just now | Groq's free limit is used up: 10 requests a minute and 100 a day for each of two models. Commands still work. `docker compose logs harness` shows each call. |
+| Tattva says it can't chat just now | Groq's free limit is used up. Each of three models allows 100 requests a day, and about three steps a minute. Plain commands still work. `docker compose logs harness` shows each call. |
 | Tattva can't talk, only obey | It needs a Groq key in `.env`. Then run `docker compose up -d`. |
 | Without a key, unusual requests aren't understood | Check that `ollama list` shows `llama3.1` and that Ollama is running |
 | Tattva says it can't see a drawing | Groq's free plan allows about two pictures a minute. Wait a moment, or say what it shows. |
@@ -327,7 +335,7 @@ Units and activities live in [knowledge_base](https://github.com/zidduhhere/know
 | [Prototype design](docs/superpowers/specs/2026-12-26-tattva-quadratics-prototype-design.md) | What this prototype includes, and why |
 | [Canvas design](docs/superpowers/specs/2026-12-26-tattva-canvas-design.md) | The blank page, ink and drawn graph |
 | [Plan](docs/superpowers/plans/2026-12-26-tattva-quadratics-prototype.md) | The build, task by task |
-| [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](docs/decisions/0002-one-call-conversation.md), [ADR-0003](docs/decisions/0003-voice-and-page.md) | Why the voice, the conversation and the shared page work the way they do |
+| [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](docs/decisions/0002-one-call-conversation.md), [ADR-0003](docs/decisions/0003-voice-and-page.md), [ADR-0004](docs/decisions/0004-steps-with-results.md) | Why the voice, the conversation, the shared page and the steps work the way they do |
 | [Router check](docs/router-check.md) | How well the models understand requests |
 | [Change log](docs/Tattva-Prototype-CHANGELOG.md) | How the design and plan changed |
 

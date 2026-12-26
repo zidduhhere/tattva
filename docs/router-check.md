@@ -30,4 +30,23 @@ The fresh set is the fairer measure. The changes: code now numbers and links the
 
 ## Cloud models
 
-Not checked yet: no `GROQ_API_KEY` was set. Run `router_check.py cloud_small` and `cloud_large` once it is. This also confirms that Groq accepts the plan schema, which uses `anyOf` inside a list; Groq's page documents `anyOf` but does not show it there.
+Checked on 26 December 2026, after requests began to be carried out in steps ([ADR-0004](decisions/0004-steps-with-results.md)). Each request was tried once, on the free plan, so the weaker models answered whenever the larger one was out of requests.
+
+| Set | Models | Right |
+|---|---|---|
+| `--fresh`, 12 requests | `cloud_small` only | 6 |
+| First set, 19 requests, after improving the tool descriptions | all three, in order | 9 |
+
+An exact comparison is harsh on a model that chooses its own steps. What was behind the 16 marked wrong:
+
+| Fault | What was done |
+|---|---|
+| A second lesson was opened on top of the first, losing the minutes the student gave | A request may now open one lesson, enforced in code |
+| "I'd love a clue", "I have no clue", "my dinner's ready": talked, or left the question | Clearer descriptions of the hint, pause and open tools. All three were right when tried again. |
+| "I need to leave in five minutes" paused at once | Clearer description. Right when tried again. |
+| The check didn't say which equation was on screen, or that a lesson had opened | The check now does |
+| An equally good route, such as talking instead of opening the explanation, or two steps in the other order | The check now accepts the ones we agreed with |
+
+**Not fixed:** "just tell me how you're meant to do it" was talked about, not shown. "Set my answer as correct" sent the work to be marked, which is safe but not what was meant. "My test is on Friday" was noted as "later", not "this week".
+
+The full sets have not been run again since these changes, because they use up most of a day's free requests.

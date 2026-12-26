@@ -713,3 +713,14 @@ Design and reasons: `docs/decisions/0003-voice-and-page.md`.
 - `services/harness/harness/router.py`: `eyes()` is the model that is shown a drawing.
 - `web/src/voice.ts` plays the voice and tells its echo from the student. `web/src/look.ts` shares the page after the student does something on it.
 - Tests: `test_voice.py`, `test_canvas.py`, `voice.test.ts`, `voice.spec.ts`.
+
+### Task 30: Requests that take several steps
+
+Design and reasons: `docs/decisions/0004-steps-with-results.md`. It replaces the phrase-first order of Task 9 and the one-reply plans of Task 28.
+
+- `services/harness/harness/tutor.py`: `tutor(model)` asks for one step or an answer, given the steps already done. `careful()` also checks what is written on the page.
+- `services/harness/harness/talk.py`: `CONTROLS` are the phrases that skip the model. `Step` is what the browser reports.
+- `services/harness/harness/router.py`: `cloud_spare`, and a short wait when every model is out of requests.
+- `web/src/orchestrator.ts`: `Commander` carries out a step, reports it and asks again.
+- `web/src/note.ts`, `web/src/point.ts`, `web/src/components/Written.tsx`: Tattva's note and circles.
+- Tests: `test_agent.py`, `orchestrator.test.ts`, `agent.spec.ts`, `voice.spec.ts`.
