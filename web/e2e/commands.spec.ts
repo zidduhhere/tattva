@@ -1,4 +1,4 @@
-import { RIGHT, expect, say, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, modelSays, say, startRevision, submit, test, writeLines } from "./helpers";
 
 const OPENING = "Take me back to yesterday's lesson, show the graph beside the equation, and let me change the six.";
 
@@ -34,6 +34,7 @@ test("a typed change moves the graph", async ({ page }) => {
 
 test("a request nobody knows offers examples that work", async ({ page }) => {
   await startRevision(page);
+  await modelSays(page, { outcome: "unsupported", reason: "not_understood", understood_by: "none" });
   await say(page, "mark this as understood");
   await expect(page.getByTestId("command-says")).toContainText("didn't understand");
   await page.getByRole("button", { name: "Give me a hint", exact: true }).last().click();

@@ -1,5 +1,5 @@
 import { type Page, type WebSocketRoute, chromium } from "@playwright/test";
-import { expect, newGuest, pick, startRevision, test } from "./helpers";
+import { RIGHT, expect, newGuest, pick, startRevision, submit, test, writeLines } from "./helpers";
 
 test("a missing microphone moves the student to the text box", async ({ page }) => {
   await page.addInitScript(() => {
@@ -62,6 +62,32 @@ test("one tap starts a conversation that streams, and goes on after an answer", 
     await expect.poll(() => harness.sounds.length).toBeGreaterThan(before + 3);
     harness.say({ type: "said", text: "show the graph", by: "laptop" });
     await expect(page.getByTestId("graph")).toBeVisible();
+  });
+});
+
+test("the harness is told what is on screen, and its answer is spoken without another request", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    let asked = 0;
+    page.on("request", (request) => { if (request.url().endsWith("/api/harness/plan")) asked += 1; });
+    harness.say({ type: "started" });
+    await expect.poll(() => harness.notes.length).toBe(1);
+    const { screen } = JSON.parse(harness.notes[0]!);
+    expect(screen).toMatchObject({ unit: "root_solving", phase: "attempting", recent: [{ student: "Practise solving by factorising", talked: false }] });
+    expect(screen.shown.join(" ")).toContain("x squared minus 5 x plus 6");
+    const talk = { outcome: "talk", reason: null, actions: [], helps: false, understood_by: "cloud_large", tried: [], attempt_id: screen.attempt_id };
+    harness.say({ type: "said", text: "I'm a bit nervous", reply: { ...talk, says: "That's all right. We'll take it slowly." } });
+    await expect(page.getByTestId("command-says")).toHaveText("That's all right. We'll take it slowly.");
+    await expect.poll(() => spoken(page)).toEqual(["That's all right. We'll take it slowly."]);
+
+    harness.say({ type: "started" });
+    await expect.poll(() => harness.notes.length).toBe(2);
+    expect(JSON.parse(harness.notes[1]!).screen.recent.slice(1)).toEqual([{ student: "I'm a bit nervous", tattva: "That's all right. We'll take it slowly.", talked: true }]);
+    harness.say({ type: "said", text: "how do I start", reply: { ...talk, says: "Find two numbers that multiply to 6.", helps: true } });
+    await expect(page.getByTestId("command-says")).toContainText("multiply to 6");
+    await writeLines(page, RIGHT);
+    await submit(page);
+    await expect(page.getByText("You had some help on this one")).toBeVisible();
+    expect(asked).toBe(0);
   });
 });
 

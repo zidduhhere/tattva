@@ -59,9 +59,10 @@ const twoSixes = async (args: { coefficient?: string | null }) => args.coefficie
 function commander(reply: Partial<PlanReply>, handlers: Handlers) {
   const world = { attempt: "one" as string | null, reports: [] as Report[] };
   const plan = vi.fn(async (): Promise<PlanReply> =>
-    ({ outcome: "plan", reason: null, actions: [], understood_by: "phrase", tried: [{ by: "phrase", ms: 3, result: "matched" }], ...reply }));
-  const command = new Commander(plan, handlers, () => world.attempt, (report) => world.reports.push(report));
-  return { command, world, plan, last: () => world.reports.at(-1)! };
+    ({ outcome: "plan", reason: null, actions: [], says: "", helps: false, understood_by: "phrase", tried: [{ by: "phrase", ms: 3, result: "matched" }], ...reply }));
+  const helped = vi.fn(async () => {});
+  const command = new Commander(plan, handlers, () => world.attempt, (report) => world.reports.push(report), undefined, helped);
+  return { command, helped, world, plan, last: () => world.reports.at(-1)! };
 }
 
 test("an unclear target asks, and the answer carries on without asking the harness again", async () => {
@@ -89,7 +90,7 @@ test("a plan that arrives after the question changed is dropped", async () => {
   const { command, world, plan, last } = commander({}, handlers);
   plan.mockImplementation(async () => {
     world.attempt = "two";
-    return { outcome: "plan", reason: null, actions: [action("a1", "request_hint")], understood_by: "local", tried: [] };
+    return { outcome: "plan", reason: null, says: "", helps: false, actions: [action("a1", "request_hint")], understood_by: "local", tried: [] };
   });
   await command.ask("a hint would be nice");
   expect(handlers.request_hint).not.toHaveBeenCalled();
@@ -112,9 +113,9 @@ test("only the newest request runs", async () => {
   let answerFirst!: (reply: PlanReply) => void;
   plan.mockImplementationOnce(() => new Promise((resolve) => { answerFirst = resolve; }));
   const first = command.ask("something slow");
-  plan.mockResolvedValueOnce({ outcome: "plan", reason: null, actions: [action("a1", "undo")], understood_by: "phrase", tried: [] });
+  plan.mockResolvedValueOnce({ outcome: "plan", reason: null, says: "", helps: false, actions: [action("a1", "undo")], understood_by: "phrase", tried: [] });
   await command.ask("undo");
-  answerFirst({ outcome: "plan", reason: null, actions: [action("a1", "request_hint")], understood_by: "local", tried: [] });
+  answerFirst({ outcome: "plan", reason: null, says: "", helps: false, actions: [action("a1", "request_hint")], understood_by: "local", tried: [] });
   await first;
   expect(handlers.undo).toHaveBeenCalledTimes(1);
   expect(handlers.request_hint).not.toHaveBeenCalled();
@@ -138,4 +139,41 @@ test("offers examples when nothing was understood, and says when the harness is 
   plan.mockRejectedValueOnce(new ApiError(0, "Tattva can't be reached."));
   await command.ask("undo");
   expect(last().message).toContain("You can still tap");
+});
+
+const TALK = { outcome: "talk", reason: null, actions: [], says: "Hi! Ready when you are.", helps: false, understood_by: "cloud_large", tried: [] } as PlanReply;
+
+test("Tattva can simply answer", async () => {
+  const { command, helped, last } = commander(TALK, fakes());
+  await command.ask("hello");
+  expect(last()).toMatchObject({ busy: false, heard: "hello", message: "Hi! Ready when you are.", talked: true });
+  expect(last().examples).toBeUndefined();
+  expect(helped).not.toHaveBeenCalled();
+});
+
+test("teaching during a question is recorded as help before it is said, or it isn't said", async () => {
+  const { command, helped, last } = commander({ ...TALK, says: "Set each bracket to zero.", helps: true }, fakes());
+  await command.ask("how do I do this");
+  expect(helped).toHaveBeenCalledTimes(1);
+  expect(last().message).toBe("Set each bracket to zero.");
+  helped.mockRejectedValueOnce(new Error("offline"));
+  await command.ask("how do I do this");
+  expect(last().message).not.toContain("bracket");
+});
+
+test("an answer that came with the voice is used without asking again", async () => {
+  const handlers = fakes();
+  const { command, plan, last } = commander({}, handlers);
+  await command.answered("give me a hint", { ...TALK, outcome: "plan", says: "", actions: [action("a1", "request_hint")], attempt_id: "one" });
+  expect(handlers.request_hint).toHaveBeenCalledTimes(1);
+  expect(plan).not.toHaveBeenCalled();
+  await command.answered("give me a hint", { ...TALK, attempt_id: "an earlier one" });
+  expect(last().message).toContain("moved on");
+});
+
+test("says so when no model has a request left", async () => {
+  const { command, last } = commander({ ...TALK, outcome: "unsupported", reason: "busy", says: "" }, fakes());
+  await command.ask("tell me a story");
+  expect(last().message).toContain("can't chat");
+  expect(last().message).toContain("show the graph");
 });

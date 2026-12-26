@@ -1,6 +1,6 @@
 /** A live conversation: the microphone streams to the harness, and the words come back as they are said. */
 import { useSyncExternalStore } from "react";
-import { announce, hear } from "./commands";
+import { type SpokenReply, announce, hear, onScreen } from "./commands";
 import { hush, speaking } from "./voice";
 
 const RATE = 16_000;
@@ -13,7 +13,7 @@ const IDLE = "I've stopped listening. Tap the voice button when you want to talk
 export class MicProblem extends Error {}
 
 type Live = { state: "off" | "starting" | "on"; muted: boolean; words: string };
-type Message = { type: "words" | "said"; text: string } | { type: "nothing" };
+type Message = { type: "started" | "nothing" } | { type: "words"; text: string } | { type: "said"; text: string; reply?: SpokenReply | null };
 const OFF: Live = { state: "off", muted: false, words: "" };
 
 let now = OFF;
@@ -74,8 +74,9 @@ export async function start(): Promise<boolean> {
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data) as Message;
       if (message.type !== "nothing") awake();
+      if (message.type === "started") return socket.send(onScreen());
       set({ words: message.type === "words" ? message.text : "" });
-      if (message.type === "said") turn = turn.then(() => (over ? undefined : hear(message.text, () => over || now.words !== "")));
+      if (message.type === "said") turn = turn.then(() => (over ? undefined : hear(message.text, message.reply ?? null, () => over || now.words !== "")));
     };
 
     const pieces = new AudioWorkletNode(sound, "microphone", { numberOfOutputs: 0 });

@@ -120,11 +120,12 @@ function label(action: Action): string {
 
 export type By = "phrase" | "local" | "cloud_small" | "cloud_large" | "none";
 export type PlanReply = {
-  outcome: "plan" | "unsupported"; reason: "not_understood" | "not_available" | null; actions: Action[];
+  outcome: "plan" | "talk" | "unsupported"; reason: "not_understood" | "not_available" | "busy" | null; actions: Action[];
+  says: string; helps: boolean;         // `helps`: it teaches something while a question is open
   understood_by: By; tried: { by: By; ms: number; result: string }[];
 };
 export type Report = {
-  busy: boolean; heard: string; message: string; question?: Question; understood?: string; examples?: string[];
+  busy: boolean; heard: string; message: string; question?: Question; understood?: string; examples?: string[]; talked?: boolean;
 };
 export const QUIET: Report = { busy: false, heard: "", message: "" };
 
@@ -153,6 +154,7 @@ export class Commander {
     private attempt: () => string | null,
     private show: (report: Report) => void,
     private examples: () => string[] = () => EXAMPLES,
+    private helped: () => Promise<void> = async () => {},
   ) {}
 
   async ask(text: string) {
@@ -167,10 +169,33 @@ export class Commander {
       if (mine === this.newest) this.show({ busy: false, heard: text, message: "Requests aren't working right now. You can still tap what is on the page." });
       return;
     }
-    if (mine !== this.newest) return;
+    if (mine === this.newest) await this.take(text, reply, attempt, mine);
+  }
+
+  /** The answer to something said aloud. It was made while the student was finishing, so there is nothing to ask for. */
+  async answered(text: string, reply: PlanReply & { attempt_id: string | null }) {
+    const mine = ++this.newest;
+    this.asked = null;
+    await this.take(text, reply, reply.attempt_id, mine);
+  }
+
+  private async take(text: string, reply: PlanReply, attempt: string | null, mine: number) {
     const report: Report = { busy: false, heard: text, message: "", understood: understood(reply) };
     if (this.attempt() !== attempt) return this.show({ ...report, message: MOVED_ON });
     if (reply.reason === "not_available") return this.show({ ...report, message: "Open a lesson first, then ask for that." });
+    if (reply.reason === "busy") {
+      const [one, other] = this.examples();
+      return this.show({ ...report, message: `I can't chat just now, but I can still do things like “${one!.toLowerCase()}” or “${other!.toLowerCase()}”.` });
+    }
+    if (reply.outcome === "talk") {
+      try {
+        if (reply.helps) await this.helped();
+      } catch {
+        return this.show({ ...report, message: "I can't reach your lesson just now. Ask me again in a moment." });
+      }
+      if (mine === this.newest) this.show({ ...report, message: reply.says, talked: true });
+      return;
+    }
     if (reply.outcome !== "plan") return this.show({ ...report, message: "I didn't understand that. You could try:", examples: this.examples() });
     await this.carryOut(reply.actions, report, mine);
   }

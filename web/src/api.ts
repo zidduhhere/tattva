@@ -57,9 +57,11 @@ export type UnitPage = {
   worked_example: { question: string; steps: string[] } | null;
 };
 
-/** All the harness is told: what is on screen, never the student's name or working. */
+export type Turn = { student: string; tattva: string; talked: boolean };
+
+/** All the harness is told: what is on screen and what was just said, never the student's name or working. */
 export type PlanContext = {
-  attempt_id: string | null; unit: string | null; phase: string | null;
+  attempt_id: string | null; learner_id: string; shown: string[]; recent: Turn[]; unit: string | null; phase: string | null;
   selection: { id: string; type: string } | null; components: { id: string; type: string }[]; available_tools: string[];
 };
 

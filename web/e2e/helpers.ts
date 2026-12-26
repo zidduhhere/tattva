@@ -55,6 +55,12 @@ export async function say(page: Page, text: string) {
   await box.press("Enter");
 }
 
+/** Answer one request in place of the model. Known phrases still go to the harness. */
+export async function modelSays(page: Page, reply: object) {
+  await page.route("**/api/harness/plan", (route) => route.fulfill({
+    json: { outcome: "talk", reason: null, actions: [], says: "", helps: false, understood_by: "cloud_large", tried: [], ...reply } }), { times: 1 });
+}
+
 export async function pause(page: Page) {
   await pick(page, "Pause");
 }

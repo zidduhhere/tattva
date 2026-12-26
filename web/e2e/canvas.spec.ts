@@ -1,4 +1,4 @@
-import { RIGHT, expect, say, startRevision, test, writeLines } from "./helpers";
+import { RIGHT, expect, modelSays, say, startRevision, test, writeLines } from "./helpers";
 
 test("the time left can be changed in a lesson", async ({ page }) => {
   await startRevision(page);
@@ -17,7 +17,9 @@ test("a why question opens exploring with an answer", async ({ page }) => {
     await route.fulfill({ json: { ...reply, note: "A new explanation wasn't available, so here is the reviewed one." } });
   });
   await page.goto("/");
-  await say(page, "Why do some curves never touch the x-axis?");
+  const request = "Why do some curves never touch the x-axis?";
+  await modelSays(page, { outcome: "plan", actions: [{ id: "a1", tool: "explore", args: { request, strategy: null } }] });
+  await say(page, request);
   await expect(page).toHaveURL(/\/explore\/root_nature$/);
   await expect(page.getByTestId("command-says")).toContainText("A new explanation wasn't available");
   await expect(page.getByTestId("graph")).toBeVisible();
