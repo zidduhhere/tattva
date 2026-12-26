@@ -1,0 +1,39 @@
+# Marked examples for the step marker.
+# AWAITING REVIEW by a person with maths teaching knowledge.
+# skills use short names; an omitted skill must not be reported.
+- {q: root_solving_01, lines: ["x^2-5x+6=0", "(x-2)(x-3)=0", "x=-2,-3"], result: incorrect, error: [3, root_sign], answer: false, skills: {factor_equivalence: success, root_solving: error}}
+- {q: root_solving_01, lines: ["(x-3)(x-2)=0", "x=3 or x=2"], result: correct, answer: true, skills: {factor_equivalence: success, root_solving: success}}
+- {q: root_solving_01, lines: ["(x-1)(x-6)=0", "x=1,6"], result: incorrect, error: [1, factorisation_slip], detail: {coefficient: x, expected: -5, found: -7}, answer: false, status: [incorrect, follows], skills: {factor_equivalence: error}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0", "x=2", "x-3=0", "x=3"], result: correct, answer: true, skills: {factor_equivalence: success, zero_product: success, root_solving: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0 or x-3=0", "x=2"], result: incomplete, error: [3, lost_root], missing: [3], answer: false, skills: {factor_equivalence: success, zero_product: success, root_solving: partial}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0", "x=-2", "x-3=0", "x=-3"], result: incorrect, error: [3, root_sign], answer: false, status: [correct, correct, incorrect, follows, unchecked], skills: {factor_equivalence: success, root_solving: error}}
+# branches checked on their own (review item R01-01)
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0", "x=3", "x-3=0", "x=2"], result: incorrect, error: [3, wrong_root], answer: true, skills: {factor_equivalence: success, root_solving: partial}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0 so x=3, x-3=0 so x=2"], result: incorrect, error: [2, wrong_root], answer: true, skills: {factor_equivalence: success, root_solving: partial}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0", "x-3=0", "x=2", "x=3"], result: correct, answer: true, skills: {factor_equivalence: success, zero_product: success, root_solving: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0", "x=2", "(x-2)(x-3)=0", "x-3=0", "x=3"], result: correct, answer: true, skills: {factor_equivalence: success, zero_product: success, root_solving: success}}
+- {q: root_solving_01, lines: ["x=2,3"], result: correct, answer: true, skills: {root_solving: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0"], result: incomplete, error: [1, no_answer], skills: {factor_equivalence: success, root_solving: partial}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x-2=0", "x=2", "x-3=0"], result: incomplete, error: [4, no_answer], missing: [3], answer: false, skills: {factor_equivalence: success, zero_product: success, root_solving: partial}}
+# unreadable input never counts against the student
+- {q: root_solving_01, lines: ["(x-2)(x-3)", "x=2,3"], result: correct, answer: true, status: [cannot_judge, correct], skills: {root_solving: success}}
+- {q: root_solving_01, lines: ["x=(5±1)/2", "x=2,3"], result: correct, answer: true, status: [cannot_judge, correct], skills: {root_solving: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x=(5±1)/2"], result: cannot_judge, skills: {factor_equivalence: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x = 2 from the first bracket", "x=3"], result: cannot_judge, answer: null, skills: {factor_equivalence: success}}
+- {q: root_solving_01, lines: ["banana"], result: cannot_judge, skills: {}}
+- {q: root_solving_01, lines: ["banana", "x=-2,-3"], result: incorrect, error: [2, root_sign], after_gap: true, answer: false, skills: {root_solving: error}}
+# other correct methods
+- {q: root_solving_01, lines: ["2(x-2)(x-3)=0", "x=2,3"], result: correct, answer: true, skills: {factor_equivalence: success, root_solving: success}}
+- {q: root_solving_01, lines: ["x^2-2x-3x+6=0", "(x-2)(x-3)=0", "x=2,3"], result: correct, answer: true, skills: {factor_equivalence: success, root_solving: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "4-10+6=0", "x=2,3"], result: correct, answer: true, status: [correct, not_marked, correct], skills: {factor_equivalence: success, root_solving: success}}
+- {q: root_solving_01, lines: ["(x-1)(x-6)=0", "x=2,3"], result: incorrect, error: [1, factorisation_slip], answer: true, status: [incorrect, unchecked], skills: {factor_equivalence: error, root_solving: partial}}
+- {q: root_solving_03, lines: ["(x-1)^2=9", "x-1=3 or x-1=-3", "x=4 or x=-2"], result: correct, answer: true, skills: {zero_product: success, root_solving: success}}
+# hidden zero root
+- {q: root_solving_04, lines: ["x=4"], result: incomplete, error: [1, lost_root], missing: [0], answer: false, skills: {root_solving: partial}}
+- {q: root_solving_04, lines: ["x^2-4x=0", "x(x-4)=0", "x=0,4"], result: correct, answer: true, skills: {standard_form: success, factor_equivalence: success, root_solving: success}}
+- {q: root_solving_04, lines: ["x^2+4x=0", "x(x+4)=0", "x=0,-4"], result: incorrect, error: [1, rearrangement_slip], detail: {coefficient: x, expected: -4, found: 4}, answer: false, skills: {standard_form: error}}
+- {q: root_solving_05, lines: ["(x-3)^2=0", "x=3"], result: correct, answer: true, skills: {factor_equivalence: success, root_solving: success}}
+- {q: graph_roots_04, lines: ["(x+1)(x-3)=0", "x=-1,3"], result: correct, answer: true, skills: {root_solving: success, graph_roots: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)=0", "x = 2 from the first bracket", "(x-2)(x-3)=0", "x=3"], result: cannot_judge, answer: null, skills: {factor_equivalence: success}}
+- {q: root_solving_01, lines: ["(x-2)(x-3)", "x=2"], result: incomplete, error: [2, lost_root], missing: [3], answer: false, skills: {root_solving: partial}}
+- {q: root_solving_04, lines: ["x=4", "x=0"], result: correct, answer: true, skills: {root_solving: success}}
