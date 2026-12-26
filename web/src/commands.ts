@@ -6,11 +6,10 @@ import { handlers } from "./handlers";
 import { lesson } from "./lesson";
 import { type Args, Commander, EXAMPLES, QUIET, type Report, type ToolName } from "./orchestrator";
 import { canSpeak, speak } from "./voice";
-import { wish } from "./wish";
 
 const ANYWHERE: ToolName[] = ["resume_session", "open_unit", "navigate_back", "stop_speaking"];
 const STARTING: ToolName[] = [...ANYWHERE, "start_lesson", "explore"];
-const ELSEWHERE = ["explore", "start_lesson"];       // tools that make no sense inside a lesson
+const ELSEWHERE = ["explore"];       // makes no sense inside a lesson
 
 const EXPLORING: ToolName[] = [...ANYWHERE, "explore", "undo", "read_aloud"];
 
@@ -33,7 +32,7 @@ function context(): PlanContext {
   };
 }
 
-const STARTERS = ["I have an exam tomorrow and 20 minutes", "Practise solving by factorising"];
+const STARTERS = ["Carry on", "I have an exam tomorrow", "Practise solving by factorising"];
 
 let report = QUIET;
 const listeners = new Set<() => void>();
@@ -44,7 +43,7 @@ const show = (next: Report) => {
 
 export const command = new Commander(
   (text) => api.plan(text, context()), handlers, () => lesson.state.view?.attempt?.id ?? null, show,
-  () => (explore.now.state ? ["Why does that happen?", "Explain this using cricket", "Show me another example"] : lesson.state.view ? EXAMPLES : wish.now.page?.says ?? STARTERS));
+  () => (explore.now.state ? ["Why does that happen?", "Explain this using cricket", "Show me another example"] : lesson.state.view ? EXAMPLES : STARTERS));
 /** Tell the student something that did not come from a request. */
 export const announce = (message: string) => show({ ...QUIET, message });
 
@@ -66,8 +65,7 @@ export async function hear(sound: Blob) {
   }
   if (!text) return announce(NOT_HEARD.no_speech!);
   await command.ask(text);
-  const written = location.pathname === "/quadratics" ? wish.now.page?.title : "";       // the page asked something back
-  const answer = [report.message, report.question?.text].filter(Boolean).join(" ") || written;
+  const answer = [report.message, report.question?.text].filter(Boolean).join(" ");
   if (answer && canSpeak()) speak(answer);
 }
 

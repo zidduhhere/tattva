@@ -1,4 +1,4 @@
-import { RIGHT, expect, say, startRevision, submit, test, writeLines } from "./helpers";
+import { expect, say, startRevision, test } from "./helpers";
 
 test("six topics, one of them ready", async ({ page }) => {
   await page.goto("/");
@@ -8,16 +8,7 @@ test("six topics, one of them ready", async ({ page }) => {
   await page.getByRole("button", { name: /^Geometry/ }).click();
   await expect(page.getByTestId("command-says")).toHaveText("Geometry isn't ready yet. Quadratic equations is.");
   await page.getByRole("button", { name: "Quadratic equations", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Practise solving by factorising" })).toBeVisible();
-});
-
-test("an unfinished lesson is offered under its topic", async ({ page }) => {
-  await startRevision(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Carry on with root solving from today" }).click();
-  await writeLines(page, RIGHT);
-  await submit(page);
-  await expect(page.getByRole("heading", { name: "All correct" })).toBeVisible();
+  await expect(page).toHaveURL(/\/session\//);
 });
 
 test("a request can be typed from the menu", async ({ page }) => {
@@ -98,9 +89,9 @@ test("the header is bare: no backgrounds, and it scrolls away with the page", as
 });
 
 test("the learning header holds the logo, the topic, undo, redo and more", async ({ page }) => {
-  for (const open of [() => page.goto("/explore/root_nature"), () => page.goto("/quadratics"), () => startRevision(page)]) {
+  for (const open of [() => page.goto("/explore/root_nature"), () => startRevision(page), () => page.goto("/quadratics")]) {
     await open();
-    await expect(page.getByRole("heading", { level: 1 }).or(page.getByRole("article")).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Redo" })).toBeVisible();
     await expect.poll(() => page.locator(".top-bar button").evaluateAll((all) => all.map((button) => button.getAttribute("aria-label"))))
       .toEqual(["Quadratic equations. Go somewhere else", "Undo", "Redo", "More"]);
     await expect(page.locator(".top-bar")).toHaveText(/^tattva\s*Quadratic equations\s*$/);

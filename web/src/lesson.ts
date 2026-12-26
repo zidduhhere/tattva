@@ -76,6 +76,9 @@ class LessonStore {
 
   start = (body: Start) => this.call(async () => { await this.flush(); return api.start(body); });
 
+  /** The next step of the journey through the topic, or the one left unfinished. */
+  carryOn = (learner: string) => this.call(async () => { await this.flush(); return api.carryOn(learner); });
+
   /** Opening a paused lesson carries on with it. */
   open = (id: string) => this.call(async () => {
     await this.flush();

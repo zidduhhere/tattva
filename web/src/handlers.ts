@@ -1,5 +1,5 @@
 /** What each tool does. Buttons and spoken requests use the same functions. */
-import { type LessonSummary, type SessionView, api } from "./api";
+import { ApiError, type LessonSummary, type SessionView, api } from "./api";
 import { UNIT, explore } from "./explore";
 import { currentLearner } from "./learner";
 import { lesson } from "./lesson";
@@ -54,10 +54,26 @@ const whichNumber = (said: number | null, coeffs: Coeffs, found: Coefficient[]) 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const unfinished = (lessons: LessonSummary[]) => lessons.filter((l) => l.status !== "ended");
 
+/** On through the topic: the next skill, or the same one again if it didn't go well. */
+async function nextStep() {
+  const before = lesson.state.view?.unit;
+  try {
+    await lesson.carryOn(currentLearner());
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return { says: error.message };
+    throw error;
+  }
+  const { session_id, unit } = lesson.state.view!;
+  goTo(`/session/${session_id}`);
+  const name = unitName(unit).toLowerCase();
+  return { says: unit === before ? `Let's go over ${name} again.` : `Next: ${name}.`, gives: equation() };
+}
+
 export const handlers: Handlers = {
   async resume_session({ when: asked }) {
     const lessons = unfinished(await api.lessons(currentLearner()));
     const latest = lessons[0];
+    if (!latest && asked === "latest") return nextStep();
     if (!latest) throw new Cannot("You have no unfinished lesson to go back to.");
     const chosen = asked === "latest" ? latest : lessons.find((l) => when(l.updated_at) === "yesterday");
     if (!chosen) {
@@ -74,9 +90,9 @@ export const handlers: Handlers = {
   async start_lesson(said) {
     const { topic, minutes, exam } = wish.add(said);
     if (!topic || (exam && minutes === null)) {
-      await wish.write();       // the page asks for what is missing
+      const says = await wish.ask();       // for what is missing
       goTo("/quadratics");
-      return { says: "" };
+      return { says };
     }
     const budget_s = seconds(minutes);
     await lesson.start({ learner_id: currentLearner(), goal: "quick_revision", path: topic, budget_s });
@@ -107,9 +123,11 @@ export const handlers: Handlers = {
   async next_activity() {
     await lesson.settled();
     const { view } = lesson.state;
+    if (view?.goal === "learn" && view.phase === "done") return nextStep();
     if (view?.outcome !== "achieved") await openLesson();
     await lesson.act("next");
     const after = lesson.state.view!;
+    if (after.goal === "learn" && after.phase === "done") return nextStep();
     return { says: after.phase === "done" ? `${endTitle(after)}.` : "Here's the next question.", gives: equation() };
   },
 

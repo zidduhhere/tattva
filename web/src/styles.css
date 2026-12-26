@@ -42,14 +42,16 @@ button.link { min-height: 0; padding: 0; border: 0; border-radius: 0; background
 .tag { padding: .1em .6em; border: 1px solid currentColor; border-radius: 1em; font-size: .9rem; white-space: nowrap; }
 
 /* On the canvas, things to tap are written by hand. */
-:where(.sheet, .plain-page, .reply) button {
+:where(.sheet, .plain-page, .subtitle) button {
   min-height: 0; padding: .15em 0; border: 0; border-radius: .2em; background: transparent; text-align: left;
   font: 300 var(--hand, 1.45rem)/1.35 var(--hand-font); color: var(--pen);
   text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .24em; text-decoration-color: rgb(31 39 224 / .35);
 }
-:where(.sheet, .plain-page, .reply) button:hover:not(:disabled) { background: transparent; text-decoration-color: var(--pen); }
-.says { display: grid; gap: 10px; justify-items: start; }
+:where(.sheet, .plain-page, .subtitle) button:hover:not(:disabled) { background: transparent; text-decoration-color: var(--pen); }
 .choices label { font: 300 var(--hand)/1.35 var(--hand-font); }
+
+/* what is scrolled to stops clear of the header and the toolbar */
+html { scroll-padding-block: 5rem 9.5rem; }
 
 /* ---- top bar ---- */
 /* It has no background and scrolls with the page, so the dots run behind it and nothing is cut off. */
@@ -179,8 +181,7 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
 .stepper output::before { content: ""; position: absolute; z-index: -1; inset: 0 -.15em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M16 17 188 10M9 32 192 26M14 47 178 44' stroke='%23fbf3a0' stroke-width='19' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .offer { display: grid; gap: 10px; justify-items: start; }
 .explanation { display: grid; gap: 16px; }
-.explanation > p { font-size: var(--ui); }
-.explanation .solution { font: inherit; }
+.explanation > p { font: 300 var(--hand)/1.45 var(--hand-font); }
 
 /* ---- exploring ---- */
 .segment { scroll-margin-top: 90px; }
@@ -190,8 +191,8 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
 
 /* ---- tools, replies and actions ---- */
 .dock { position: fixed; inset: auto 0 0; z-index: 3; display: grid; justify-items: center; gap: .75rem; padding: 0 1.75rem 1.5rem; pointer-events: none; }
-.dock > * { pointer-events: auto; }
-.toolbar, .reply, .ask-row { background: #fff; box-shadow: 0 0 0 1px rgb(22 23 28 / .06), 0 10px 28px -10px rgb(22 23 28 / .3); }
+.dock > :not(.subtitle) { pointer-events: auto; }
+.toolbar, .ask-row { background: #fff; box-shadow: 0 0 0 1px rgb(22 23 28 / .06), 0 10px 28px -10px rgb(22 23 28 / .3); }
 .toolbar { display: flex; align-items: center; gap: .15rem; padding: .35rem .4rem .35rem .5rem; border-radius: 3rem; }
 .tool { width: 2.75rem; height: 2.45rem; min-height: 0; padding: 0; border: 0; display: grid; place-items: center; background: transparent; }
 .tool .icon { translate: 0 -.12rem; width: 1.45rem; height: 1.45rem; }
@@ -208,9 +209,12 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
 .talk .icon { width: 1.2rem; height: 1.2rem; }
 .talk:hover:not(:disabled) { background: #35384a; }
 .talk.is-live { background: var(--marking); border-color: var(--marking); }
-.reply { max-width: 40rem; padding: .8rem 1.25rem; border-radius: 1.25rem; display: grid; gap: .5rem; }
-.reply.is-empty { padding: 0; box-shadow: none; }
-.understood { font-size: .9rem; }
+/* what Tattva says: plain words on a strip of paper, so ink and graphs behind them don't get in the way */
+.subtitle { max-width: 46rem; display: grid; justify-items: center; gap: .35rem; text-align: center; text-wrap: balance; font-size: 1.25rem; line-height: 1.6; --hand: 1.3rem; pointer-events: none; }
+.subtitle p > span { padding: .12em .45em; border-radius: .3em; background: rgb(253 253 254 / .92); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.subtitle .quiet { font-size: 1rem; }
+.subtitle mark { color: inherit; background: var(--marker); border-radius: .2em; }
+.subtitle button { pointer-events: auto; }
 .ask-row { width: min(40rem, 100%); display: flex; gap: .5rem; padding: .4rem; border-radius: 3rem; }
 .ask-row input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0 1rem; border-radius: 3rem; }
 .ask-row input::placeholder { color: var(--soft); opacity: 1; }

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { type LessonSummary, api } from "../api";
 import { announce } from "../commands";
 import { Dock } from "../components/Dock";
 import { Drawing, type Topic } from "../components/Drawing";
@@ -11,7 +10,6 @@ import { TopBar } from "../components/TopBar";
 import { LEARNERS } from "../learner";
 import { goTo } from "../route";
 import { wish } from "../wish";
-import { unitName, when } from "../words";
 
 const TOPICS: [Topic, string][] = [
   ["quadratics", "Quadratic equations"], ["geometry", "Geometry"], ["fractions", "Fractions"],
@@ -26,16 +24,8 @@ type Props = { learner: string; onLearner: (id: string) => void };
 export function Home({ learner, onLearner }: Props) {
   const [turn, setTurn] = useState(-1);
   const [over, setOver] = useState<Topic | null>(null);
-  const [unfinished, setUnfinished] = useState<LessonSummary | null>(null);
 
   useEffect(() => wish.forget(), []);
-  useEffect(() => {
-    let current = true;
-    setUnfinished(null);
-    api.lessons(learner).then((found) => { if (current) setUnfinished(found.find(({ status }) => status !== "ended") ?? null); }, () => {});
-    return () => { current = false; };
-  }, [learner]);
-
   useEffect(() => {
     let timer = window.setTimeout(function next() {
       setTurn((now) => now + 1);
@@ -70,10 +60,6 @@ export function Home({ learner, onLearner }: Props) {
                   <span className={ready ? "topic-name is-chosen" : "topic-name"}><span>{name}</span></span>
                   {!ready && <small>Not ready yet</small>}
                 </button>
-                {ready && unfinished && (
-                  <button className="link" onClick={() => goTo(`/session/${unfinished.session_id}`)}>
-                    Carry on with {unitName(unfinished.unit).toLowerCase()} from {when(unfinished.updated_at)}</button>
-                )}
               </li>
             );
           })}

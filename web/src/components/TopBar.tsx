@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import { press } from "../commands";
+import { press, useReport } from "../commands";
 import { goTo } from "../route";
 import { toggleTyping, useTyping } from "./Dock";
 import { Icon } from "./Icon";
@@ -16,6 +16,7 @@ const PLACES: Item[] = [
 
 export function TopBar({ title, aside, undo, more = [] }: Props) {
   const typing = useTyping();
+  const { understood } = useReport();
   const back = undo?.onBack ?? (() => press("undo", {})), forward = undo?.onForward ?? (() => press("redo", {}));
   // The header scrolls away, so undo is on the keyboard too. Inside a text box the browser's own undo applies.
   const keys = useRef((_: KeyboardEvent) => {});
@@ -40,7 +41,7 @@ export function TopBar({ title, aside, undo, more = [] }: Props) {
         {undo && <button className="plain" aria-label="Undo" title="Undo" disabled={!undo.back} onClick={back}><Icon name="undo" /></button>}
         {undo && <button className="plain" aria-label="Redo" title="Redo" disabled={!undo.forward} onClick={forward}><Icon name="redo" /></button>}
         <Menu label="More" face={<Icon name="more" />}
-          items={[...more, { label: typing ? "Put the text box away" : "Type a request", pick: toggleTyping }]} />
+          items={[...more, { label: typing ? "Put the text box away" : "Type a request", pick: toggleTyping, note: understood && `Last time: ${understood.charAt(0).toLowerCase()}${understood.slice(1)}` }]} />
       </div>
     </header>
   );

@@ -94,3 +94,9 @@ test("the highlighter is never read as working", async ({ page }) => {
   await expect(page.getByText("Write at least one line first.")).toBeVisible();
   expect(sent.pictures).toHaveLength(0);
 });
+
+test("a limit on reading is not blamed on the writing", async ({ page }) => {
+  await write(page, { status: 503, json: { detail: "reading_busy" } });
+  await check(page);
+  await expect(page.getByText("I can only read a few pages a minute.")).toBeVisible();
+});

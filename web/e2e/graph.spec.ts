@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { RIGHT, expect, pause, pick, newGuest, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, pause, pick, say, newGuest, startRevision, submit, test, writeLines } from "./helpers";
 
 async function openGraph(page: Page) {
   await startRevision(page);
@@ -84,13 +84,14 @@ test("the graph comes back after reopening the lesson", async ({ page }) => {
   await page.getByRole("slider", { name: /^Curve/ }).focus();
   await page.keyboard.press("ArrowUp");
   await pause(page);
-  await page.getByRole("button", { name: "Carry on" }).click();
+  await expect(page.getByRole("heading", { name: "Lesson paused" })).toBeVisible();
+  await pick(page, "Carry on");
   await expect(page.getByTestId("graph-says")).toHaveText("The curve does not meet the x-axis.");
 });
 
 test("the graph waits for the prediction", async ({ page }) => {
-  await page.goto("/quadratics");
-  await page.getByRole("button", { name: "Practise graphs and roots" }).click();
+  await page.goto("/");
+  await say(page, "Practise graphs and roots");
   await page.getByRole("radio", { name: "Never" }).waitFor();
   const graph = page.getByRole("button", { name: "Show the graph" });
   await page.getByRole("button", { name: "More" }).click();

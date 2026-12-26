@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { type UnitPage, api } from "../api";
-import { press } from "../commands";
 import { pretty, unitName } from "../words";
 
 export function Explanation({ unit }: { unit: string }) {
@@ -26,10 +25,6 @@ export function Explanation({ unit }: { unit: string }) {
           <ol>{page.worked_example.steps.map((step) => <li key={step}>{pretty(step)}</li>)}</ol>
         </div>
       )}
-      <div className="actions">
-        <button onClick={() => press("read_aloud", { target: "explanation" })}>Read aloud</button>
-        <button onClick={() => press("hide_component", { target: "explanation" })}>Close the explanation</button>
-      </div>
     </section>
   );
 }

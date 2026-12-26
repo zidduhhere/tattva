@@ -10,7 +10,9 @@ test("the opening request reopens the sample lesson with the graph and an adjust
   await expect(page.getByTestId("graph-says")).toHaveText("The curve crosses the x-axis at 2 and 3.");
   await expect(page.getByRole("button", { name: "Increase c" })).toBeVisible();
   await expect(page.getByText("Sample data")).toBeVisible();
-  await expect(page.getByTestId("understood")).toContainText("Understood from a known phrase");
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("button", { name: "Type a request" }).or(page.getByRole("button", { name: "Put the text box away" }))).toContainText("understood from a known phrase");
+  await page.keyboard.press("Escape");
 
   const lines = await page.getByRole("textbox", { name: /^Line/ }).evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value));
   await say(page, "undo");

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { LessonSummary, SessionView } from "./api";
-import { api } from "./api";
+import { ApiError, api } from "./api";
 import { handlers } from "./handlers";
 import { lesson } from "./lesson";
 
@@ -77,7 +77,14 @@ test("no lesson yesterday offers the most recent one and waits", async () => {
 
 test("nothing to go back to", async () => {
   vi.spyOn(api, "lessons").mockResolvedValue([lessonFrom(1, { status: "ended" })]);
-  await expect(handlers.resume_session({ when: "latest" })).rejects.toThrow("no unfinished lesson");
+  await expect(handlers.resume_session({ when: "yesterday" })).rejects.toThrow("no unfinished lesson");
+});
+
+test("carrying on with nothing unfinished takes the next step of the journey, until there is none", async () => {
+  vi.spyOn(api, "lessons").mockResolvedValue([lessonFrom(1, { status: "ended" })]);
+  const next = vi.spyOn(api, "carryOn").mockRejectedValue(new ApiError(409, "You've been through every skill in this topic."));
+  expect(await handlers.resume_session({ when: "latest" })).toEqual({ says: "You've been through every skill in this topic." });
+  expect(next).toHaveBeenCalledTimes(1);
 });
 
 test("undo never touches the student's work", async () => {

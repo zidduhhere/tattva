@@ -23,6 +23,10 @@ const READ = "I read your writing as this. Fix anything I got wrong, then check 
 const UNREADABLE = "I couldn't read that. Tap the page to type it instead.";
 const NO_LINES = "Write at least one line first.", NO_NUMBERS = "Fill in your answer with whole numbers first.";
 
+const BUSY = "I can only read a few pages a minute. Check it again in a moment, or tap the page to type.";
+const NEXT = "Say “next” when you're ready.";
+const HOME: Item = { label: "Go home", pick: () => press("navigate_back", {}) };
+
 type Draft = string[] | FormDraft;
 
 /** What to show in the working area: unsent changes first, then the last answer sent. */
@@ -62,25 +66,20 @@ export function Workspace({ id }: { id: string }) {
   }
   if (view.status === "paused") {
     return (
-      <Notice title="Lesson paused">
+      <Notice title="Lesson paused" waiting="Say “carry on” when you're ready."
+        more={[{ label: "Carry on", pick: () => void lesson.open(id).catch((error: Error) => setProblem(error.message)) }, HOME]}>
         <p>Your work and your place are saved.</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
-        <div className="actions">
-          <button onClick={() => lesson.open(id).catch((error: Error) => setProblem(error.message))}>Carry on</button>
-          <button onClick={() => press("navigate_back", {})}>Back to home</button>
-        </div>
       </Notice>
     );
   }
   if (view.phase === "done") {
+    const again = view.outcome === "achieved" || view.goal === "learn";
     return (
-      <Notice title={endTitle(view)}>
+      <Notice title={endTitle(view)} waiting={again ? "Say “next” for another question, or “go home”." : "Say “go home” when you're ready."}
+        more={[...(again ? [{ label: "Next question", pick: () => press("next_activity", {}), disabled: state.busy }] : []), HOME]}>
         <p>{endMessage(view)}</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
-        <div className="actions">
-          <button onClick={() => press("navigate_back", {})}>Back to home</button>
-          {view.outcome === "achieved" && <button disabled={state.busy} onClick={() => press("next_activity", {})}>Practise more</button>}
-        </div>
       </Notice>
     );
   }
@@ -94,7 +93,7 @@ function OpenLesson({ view }: { view: SessionView }) {
   const typed = activity.kind === "roots";
   const [draft, setDraft] = useState<Draft>(() => initialDraft(view));
   const [nothingYet, setNothingYet] = useState(false);
-  const [reading, setReading] = useState<"now" | "done" | "failed" | null>(null);
+  const [reading, setReading] = useState<"now" | "done" | "failed" | "busy" | null>(null);
   const givenUp = useRef("");                                     // the ink that couldn't be read
   const drafts = useRef(new Map<number, Draft>());                // the lines before and after each reading, for undo
   const left = useCountdown(view);
@@ -133,7 +132,11 @@ function OpenLesson({ view }: { view: SessionView }) {
       justRead.current = true;
       lesson.dispatch({ type: "read", ids });
       return READ;
-    } catch {
+    } catch (error) {
+      if ((error as Error).message === "reading_busy") {
+        setReading("busy");
+        return BUSY;
+      }
       givenUp.current = ids.join();
       setReading("failed");
       return UNREADABLE;
@@ -157,7 +160,7 @@ function OpenLesson({ view }: { view: SessionView }) {
     await lesson.submit(content);
     const after = lesson.state.view;
     if (!after || lesson.state.problem) return lesson.state.problem ?? "";
-    return after.phase === "recap" ? `${recapTitle(after)}.` : nudge(after);
+    return after.phase === "recap" ? `${recapTitle(after)}. ${NEXT}` : nudge(after);
   };
   const latest = useRef(submit);
   latest.current = submit;
@@ -189,6 +192,10 @@ function OpenLesson({ view }: { view: SessionView }) {
       note: view.graph_locked ? "After your prediction" : open && !attempt.assisted ? "This will count as done with help" : undefined }] : []),
     { label: "Explain this skill", pick: () => press("explain_unit", { unit: activity.unit }), disabled: explanation !== null || recap || busy },
     { label: "Show the solution", pick: () => press("show_solution", {}), disabled: !open || busy },
+    ...(explanation ? [
+      { label: "Read the explanation aloud", pick: () => press("read_aloud", { target: "explanation" }) },
+      { label: "Close the explanation", pick: () => press("hide_component", { target: "explanation" }) }] : []),
+    ...(graph ? [{ label: "Close the graph", pick: () => press("hide_component", { target: "graph" }) }] : []),
     { label: "Read the question aloud", pick: () => press("read_aloud", { target: "question" }) },
     { label: "Pause", pick: () => press("pause_session", {}) },
   ];
@@ -213,6 +220,7 @@ function OpenLesson({ view }: { view: SessionView }) {
             {nothingYet && <p>{typed ? NO_LINES : NO_NUMBERS}</p>}
             {reading === "now" && <p>Reading your writing…</p>}
             {reading === "done" && <p>{READ}</p>}
+            {reading === "busy" && <p>{BUSY}</p>}
             {reading === "failed" && <p>{UNREADABLE}</p>}
             {unread && <p>I couldn't read all of that. This hasn't counted against you.</p>}
             {view.phase === "reflection" && !unread && <><p>{nudge(view)}</p><p>{pretty(attempt.probe ?? "")}</p></>}
@@ -224,7 +232,6 @@ function OpenLesson({ view }: { view: SessionView }) {
             <ol className="hints" aria-live="polite">{hints.map((hint) => <li key={hint}><Hand>{pretty(hint)}</Hand></li>)}</ol>
           )}
           {recap && <Recap view={view} />}
-          {recap && <div className="actions"><button disabled={busy} onClick={() => press("next_activity", {})}>Next question</button></div>}
           {graph === "below" && <GraphPanel />}
         </section>
 
@@ -237,7 +244,7 @@ function OpenLesson({ view }: { view: SessionView }) {
         {left !== null && <span>{left >= 60 ? `${Math.ceil(left / 60)} min left` : `${left} s left`}</span>}
         {view.sample && <span className="tag">Sample data</span>}
       </p>
-      <Dock />
+      <Dock waiting={recap ? NEXT : undefined} />
     </>
   );
 }

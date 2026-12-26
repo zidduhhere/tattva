@@ -110,7 +110,7 @@ test("the scene still works while an explanation is written, and it can be cance
   const held = new Promise<void>((done) => { release = done; });
   await writer(page, async (route, json) => { await held; await route.fulfill({ json }).catch(() => {}); });
   await explore(page);
-  await page.getByRole("button", { name: "Why does that happen?" }).click();
+  await pick(page, "Why does that happen?");
   await expect(page.getByText("Writing an explanation")).toBeVisible();
   await drag(page, /^Curve/, 0, 1);
   await expect(says(page)).toHaveText("The curve touches the x-axis at one point.");

@@ -4,7 +4,7 @@ import { useExplore } from "../explore";
 import type { Tool } from "../ink";
 import { useLesson } from "../lesson";
 import { pickUp, useTool } from "../tool";
-import { MicProblem, type Recording, hush, record } from "../voice";
+import { MicProblem, type Recording, hush, record, useSaying } from "../voice";
 import { Icon } from "./Icon";
 
 const TOOLS: [Exclude<Tool, "none">, string, string][] = [
@@ -16,8 +16,15 @@ const showTyping = (open: boolean) => { typing = open; watching.forEach((changed
 export const toggleTyping = () => showTyping(!typing);
 export const useTyping = () => useSyncExternalStore((changed) => { watching.add(changed); return () => watching.delete(changed); }, () => typing);
 
-/** The tools, and what Tattva says back. */
-export function Dock() {
+/** What Tattva says, with the highlighter on the word being spoken. */
+function Said({ text }: { text: string }) {
+  const { text: spoken, from, to } = useSaying();
+  if (spoken !== text) return <span>{text}</span>;
+  return <span>{text.slice(0, from)}<mark>{text.slice(from, to)}</mark>{text.slice(to)}</span>;
+}
+
+/** The tools, and what Tattva says as a subtitle. `waiting` stays up when nothing else is being said. */
+export function Dock({ waiting }: { waiting?: string }) {
   const report = useReport();
   const exploring = useExplore().state !== null;
   const inLesson = useLesson().view !== null;
@@ -88,28 +95,25 @@ export function Dock() {
     const timer = window.setTimeout(() => setOld(report), SHOWN_MS);
     return () => window.clearTimeout(timer);
   }, [report]);
-  const talking = recording || report.heard || report.busy || answer;
-
-  const shown = recording || old !== report;
+  const shown = old !== report;
+  const line = (shown && answer) || waiting;
 
   return (
     <section className="dock" aria-label="Ask Tattva">
-      <div className={talking && shown ? "reply" : "reply is-empty"} aria-live="polite">
-        {shown && <>
-        {recording && <p>Listening. Press Escape to cancel.</p>}
-        {!recording && report.heard && <p className="quiet" data-testid="heard">You asked: “{report.heard}”</p>}
-        {!recording && report.busy && !report.heard && <p className="quiet">Working out what you said…</p>}
-        {!recording && !report.busy && answer && <p data-testid="command-says">{answer}</p>}
-        {!recording && !report.busy && choices && (
-          <div className="actions">{choices.map(({ label, pick }) => <button key={label} onClick={pick}>{label}</button>)}</div>
-        )}
-        {report.understood && !report.busy && !recording && <p className="quiet understood" data-testid="understood">{report.understood}</p>}
+      <div className="subtitle" aria-live="polite">
+        {recording ? <p><span>Listening. Press Escape to cancel.</span></p> : <>
+          {shown && report.heard && <p className="quiet" data-testid="heard"><span>You: {report.heard}</span></p>}
+          {shown && report.busy && !report.heard && <p className="quiet"><span>Working out what you said…</span></p>}
+          {!report.busy && line && <p data-testid="command-says"><Said text={line} /></p>}
+          {!report.busy && choices && (
+            <div className="actions">{choices.map(({ label, pick }) => <button key={label} onClick={pick}>{label}</button>)}</div>
+          )}
         </>}
       </div>
       {open && (
         <form className="ask-row" onSubmit={send}>
           <input ref={box} aria-label="Ask Tattva" value={text} maxLength={300} autoComplete="off" enterKeyHint="send"
-            placeholder={`Ask for something, like “${exploring ? "why does that happen?" : inLesson ? "show the graph" : "I have 20 minutes"}”`} onChange={(event) => setText(event.target.value)} />
+            placeholder={`Ask for something, like “${exploring ? "why does that happen?" : inLesson ? "show the graph" : "carry on"}”`} onChange={(event) => setText(event.target.value)} />
           <button type="submit">Ask</button>
         </form>
       )}

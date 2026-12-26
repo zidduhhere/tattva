@@ -41,17 +41,12 @@ test("ink stays under the pen, at any window size", async ({ page }) => {
   }
 });
 
-test("a tap with the pen reaches what is under it, and a stroke does not press it", async ({ page }) => {
+test("a tap with the pen reaches what is under it", async ({ page }) => {
   await startRevision(page);
   const line = page.getByRole("textbox", { name: "Line 1" });
   await line.click();
   await expect(line).toBeFocused();
   await expect(strokes(page)).toHaveCount(0);
-  await page.goto("/quadratics");
-  const button = (await page.getByRole("button", { name: "Practise graphs and roots" }).boundingBox())!;
-  await scribble(page, [button.x + 8, button.y + 14], [button.x + button.width - 8, button.y + 14]);
-  await expect(strokes(page)).toHaveCount(1);
-  await expect(page).toHaveURL(/\/quadratics$/);
 });
 
 test("one sweep of the eraser removes what it touched, as one step", async ({ page }) => {
@@ -123,7 +118,8 @@ test("a new question starts with a clean page", async ({ page }) => {
   await scribble(page, [900, 300], [1100, 340]);
   await writeLines(page, RIGHT);
   await submit(page);
-  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.getByRole("heading", { name: "All correct" })).toBeVisible();
+  await pick(page, "Next question");
   await expect(page.getByRole("textbox", { name: "Line 1" })).toHaveValue("");
   await expect(strokes(page)).toHaveCount(0);
 });
@@ -166,7 +162,7 @@ test("the pen draws on the home page, and a tap still opens a topic", async ({ p
   await scribble(page, [box.x + 60, box.y + 30], [box.x + 60, box.y + 110]);
   await expect(strokes(page)).toHaveCount(0);
   await topic.click();
-  await expect(page).toHaveURL(/\/quadratics$/);
+  await expect(page).toHaveURL(/\/session\//);
 });
 
 test("the toolbar is small", async ({ page }) => {
@@ -177,7 +173,7 @@ test("the toolbar is small", async ({ page }) => {
 });
 
 test("undo and redo work from the keyboard, also before a lesson", async ({ page }) => {
-  for (const open of [() => page.goto("/quadratics"), () => startRevision(page)]) {
+  for (const open of [() => startRevision(page), () => page.goto("/quadratics")]) {
     await open();
     await page.getByRole("button", { name: "Undo" }).waitFor();
     await scribble(page, [300, 490], [420, 500]);

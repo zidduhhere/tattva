@@ -1,4 +1,4 @@
-import { RIGHT, WRONG, expect, pause, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, WRONG, expect, pause, say, startRevision, submit, test, writeLines } from "./helpers";
 
 test("solve, see the first wrong line, correct it, pause and come back", async ({ page }) => {
   await startRevision(page);
@@ -19,15 +19,15 @@ test("solve, see the first wrong line, correct it, pause and come back", async (
   await pause(page);
   await expect(page.getByRole("heading", { name: "Lesson paused" })).toBeVisible();
   await page.goto("/quadratics");
-  await page.getByRole("button", { name: /^Carry on/ }).click();
+  await say(page, "yes");
   await expect(page.getByRole("heading", { name: "You fixed it" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Next question" }).click();
+  await say(page, "next");
   await expect(page.getByRole("textbox", { name: "Line 1" })).toHaveValue("");
   await writeLines(page, ["(x+3)(x-2)=0", "x=-3,2"]);
   await submit(page);
   await expect(page.getByRole("heading", { name: "All correct" })).toBeVisible();
-  await page.getByRole("button", { name: "Next question" }).click();
+  await say(page, "next");
   await expect(page.getByRole("heading", { name: "Goal reached" })).toBeVisible();
 });
 
@@ -56,7 +56,7 @@ test("a draft survives closing the tab without pausing", async ({ page }) => {
   await saved;
   await page.waitForTimeout(1200);
   await page.goto("/quadratics");
-  await page.getByRole("button", { name: /^Carry on/ }).click();
+  await say(page, "yes");
   await expect(page.getByRole("textbox", { name: "Line 1" })).toHaveValue("(x-2)(x-3)=0");
 });
 

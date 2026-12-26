@@ -7,8 +7,8 @@ const listen = (changed: () => void) => {
 
 export const usePath = () => useSyncExternalStore(listen, () => window.location.pathname);
 
-export function goTo(path: string) {
-  window.history.pushState(null, "", path);
+export function goTo(path: string, instead = false) {
+  window.history[instead ? "replaceState" : "pushState"](null, "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
 }

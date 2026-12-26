@@ -7,8 +7,8 @@ const count = (text: string) => text.replace(/\s/g, "").length;
 export function Hand({ children, from = 0, of = count(children) }: { children: string; from?: number; of?: number }) {
   const speed = Math.min(PER_LETTER_MS, LONGEST_MS / of);
   let written = from;
-  return <>{children.split(/(\s+)/).map((word, index) => {
-    if (/^\s*$/.test(word)) return word;
+  return <>{children.split(/([ \n]+)/).map((word, index) => {
+    if (!word.trim()) return word;
     const starts = written;
     written += word.length;
     const style = { animationDelay: `${Math.round(starts * speed)}ms`, animationDuration: `${Math.round(word.length * speed + 60)}ms` };
@@ -16,11 +16,14 @@ export function Hand({ children, from = 0, of = count(children) }: { children: s
   })}</>;
 }
 
+/** An equation inside a sentence stays on one line. */
+const whole = (text: string) => text.replace(/ (?=[+−=] )|(?<=[+−=]) /g, "\u00a0");
+
 type Title = { children: string; under?: number; twice?: boolean };
 
 /** A handwritten title with its last words underlined. */
 export function Title({ children, under = 2, twice = false }: Title) {
-  const words = children.split(" ");
+  const words = whole(children).split(" ");
   const start = words.slice(0, -under).join(" "), end = words.slice(-under).join(" ");
   const of = count(children);
   const done = Math.round(of * Math.min(PER_LETTER_MS, LONGEST_MS / of));

@@ -87,7 +87,7 @@ function usePen(sheet: RefObject<HTMLDivElement | null>, scale: number, { ink, o
 }
 
 /** A page of buttons and links that can also be drawn on. Its ink is only for now: it isn't saved. */
-export function PlainPage({ className = "", children }: { className?: string; children: ReactNode }) {
+export function PlainPage({ className = "", children }: { className?: string; children?: ReactNode }) {
   const sheet = useRef<HTMLDivElement>(null);
   const [ink, setInk] = useState<Stroke[]>([]);
   const { pen, drawn } = usePen(sheet, 1, {
@@ -99,7 +99,7 @@ export function PlainPage({ className = "", children }: { className?: string; ch
 }
 
 /** One dotted page of fixed width, scaled to the window, so ink stays beside what it was written next to. */
-export function Page({ ink, onDraw, onErase, children }: Ink & { children: ReactNode }) {
+export function Page({ ink, onDraw, onErase, children }: Ink & { children?: ReactNode }) {
   const room = useWindow();
   const sheet = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);

@@ -51,6 +51,7 @@ export function Explore() {
   const untouched = scene.c === segment.scene.c && scene.line === segment.scene.line;
   const last = state.current;
   const more: Item[] = [
+    ...segment.follow_ups.map(({ label, request }) => ({ label, pick: () => press("explore", { request, strategy: null }) })),
     ...STARTS.map(([strategy, label]) => ({ label, on: segment.strategy === strategy,
       pick: () => { if (segment.strategy !== strategy) press("explore", { request: null, strategy }); } })),
     { label: "Check what I've learned", pick: () => void check(), disabled: checking === "", note: "Exploring isn't marked. This is." },
@@ -63,9 +64,6 @@ export function Explore() {
           <SegmentText key={index} segment={each} scene={each.scene} current={false} added={false} />
         ))}
         <SegmentText key={last} segment={segment} scene={scene} current added={last > 0}>
-          <div className="actions">
-            {segment.follow_ups.map(({ label, request }) => <button key={label} onClick={() => press("explore", { request, strategy: null })}>{label}</button>)}
-          </div>
           {checking && <p role="alert" className="problem">{checking}</p>}
           {writing && (
             <div className="actions" role="status"><p>Writing an explanation… You can keep moving the graph.</p><button onClick={explore.cancel}>Cancel</button></div>
