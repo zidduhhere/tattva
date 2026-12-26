@@ -58,6 +58,33 @@ export function readInk(saved: unknown): Stroke[] {
     && Array.isArray(s.points) && s.points.length > 0 && s.points.every(point)).slice(0, MOST_STROKES);
 }
 
+const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+
+/** Pen strokes in the working area. Highlighting and notes elsewhere on the page are not working. */
+export const isWorking = (area: { top: number; right: number }) => ({ tool, points }: Stroke) =>
+  tool === "pen" && middle(points.map(([x]) => x)) < area.right && middle(points.map(([, y]) => y)) >= area.top;
+
+const MARGIN = 24;
+const LARGEST = 1600;           // pixels on the longer side
+
+/** The strokes alone, black on white. */
+export function picture(strokes: Stroke[]): Promise<Blob> {
+  const points = strokes.flatMap((stroke) => stroke.points);
+  const [left, top] = [0, 1].map((i) => points.reduce((least, p) => Math.min(least, p[i]!), Infinity) - MARGIN) as [number, number];
+  const [right, bottom] = [0, 1].map((i) => points.reduce((most, p) => Math.max(most, p[i]!), -Infinity) + MARGIN) as [number, number];
+  const scale = Math.min(2, LARGEST / Math.max(right - left, bottom - top));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil((right - left) * scale);
+  canvas.height = Math.ceil((bottom - top) * scale);
+  const paper = canvas.getContext("2d")!;
+  paper.fillStyle = "white";
+  paper.fillRect(0, 0, canvas.width, canvas.height);
+  paper.fillStyle = "black";
+  paper.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+  for (const stroke of strokes) paper.fill(new Path2D(outline(stroke)));
+  return new Promise((done, failed) => canvas.toBlob((png) => (png ? done(png) : failed(new Error("no picture"))), "image/png"));
+}
+
 const GAP = 24;
 const NEAR = 72;                // about one line of handwriting
 

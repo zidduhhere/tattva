@@ -33,6 +33,7 @@ services:
     environment:
       GROQ_API_KEY: ${GROQ_API_KEY:-}          # the only service that gets the key
       OLLAMA_URL: http://host.docker.internal:11434
+      READ_MODEL: ${READ_MODEL:-qwen/qwen3.8-27b}      # reads handwriting; a preview model, so it may change
     volumes:
       - ../knowledge_base/knowledge:/knowledge:ro
 

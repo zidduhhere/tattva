@@ -9,6 +9,7 @@ export type Layout = {
   explanation: string | null;
   exploring: Coeffs | null;
   ink: Stroke[];
+  reads: number;                // how many times ink has been turned into lines
 };
 export type History = { present: Layout; past: Layout[]; future: Layout[]; dragFrom: Layout | null; controls: Controls };
 
@@ -20,11 +21,12 @@ export type Action =
   | { type: "commit" } | { type: "cancel" }   // the drag ended, or was abandoned
   | { type: "draw"; stroke: Stroke }
   | { type: "erase"; ids: string[] }          // one sweep of the eraser
+  | { type: "read"; ids: string[] }           // these strokes are now typed lines
   | { type: "explain"; unit: string }
   | { type: "hide"; target: "graph" | "explanation" }
   | { type: "undo" } | { type: "redo" } | { type: "newQuestion" };
 
-const EMPTY: Layout = { graph: null, adjustable: [], explanation: null, exploring: null, ink: [] };
+const EMPTY: Layout = { graph: null, adjustable: [], explanation: null, exploring: null, ink: [], reads: 0 };
 
 export function open(saved?: unknown, controls = DEFAULT_CONTROLS): History {
   return { present: { ...EMPTY, ...readSaved(saved) }, past: [], future: [], dragFrom: null, controls };
@@ -33,12 +35,13 @@ export function open(saved?: unknown, controls = DEFAULT_CONTROLS): History {
 function readSaved(saved: unknown): Partial<Layout> {
   const layout = (saved ?? {}) as Partial<Layout>;
   const ink = readInk(layout.ink);
+  const reads = Number.isInteger(layout.reads) ? layout.reads! : 0;
   const q = layout.exploring;
   const explanation = typeof layout.explanation === "string" ? layout.explanation : null;
   const usable = q && [q.a, q.b, q.c].every(Number.isInteger) && q.a !== 0;
-  if (!usable || !(layout.graph === "beside" || layout.graph === "below")) return { explanation, ink };
+  if (!usable || !(layout.graph === "beside" || layout.graph === "below")) return { explanation, ink, reads };
   const adjustable = (Array.isArray(layout.adjustable) ? layout.adjustable : []).filter((n) => "abc".includes(n));
-  return { graph: layout.graph, exploring: q, adjustable, explanation, ink };
+  return { graph: layout.graph, exploring: q, adjustable, explanation, ink, reads };
 }
 
 export function reduce(history: History, action: Action): History {
@@ -74,6 +77,8 @@ export function reduce(history: History, action: Action): History {
       const ink = present.ink.filter((stroke) => !action.ids.includes(stroke.id));
       return ink.length === present.ink.length ? history : change({ ink });
     }
+    case "read":
+      return change({ ink: present.ink.filter((stroke) => !action.ids.includes(stroke.id)), reads: present.reads + 1 });
     case "explain":
       return present.explanation === action.unit ? history : change({ explanation: action.unit });
     case "hide":

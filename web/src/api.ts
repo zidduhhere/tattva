@@ -99,6 +99,15 @@ async function transcribe(sound: Blob): Promise<string> {
   throw new ApiError(reply?.status ?? 0, (await reply?.json().catch(() => null))?.detail ?? "speech_unavailable");
 }
 
+/** Send a picture of handwriting and get its lines back. */
+async function read(picture: Blob): Promise<string[]> {
+  const form = new FormData();
+  form.append("image", picture, "work.png");
+  const reply = await fetch("/api/harness/read", { method: "POST", body: form }).catch(() => null);
+  if (reply?.ok) return (await reply.json()).lines;
+  throw new ApiError(reply?.status ?? 0, (await reply?.json().catch(() => null))?.detail ?? "reading_unavailable");
+}
+
 const post = <T,>(path: string, body?: unknown) => request<T>("POST", BASE + path, body);
 const get = <T,>(path: string) => request<T>("GET", BASE + path);
 
@@ -122,6 +131,7 @@ export const api = {
   explanationOpened: (attempt: string) => post<void>(`/attempts/${attempt}/explanation-opened`),
   unit: (id: string) => get<UnitPage>(`/units/${id}`),
   transcribe,
+  read,
   plan: (text: string, context: PlanContext) => request<PlanReply>("POST", "/api/harness/plan", { text, context }),
   segment: (body: SegmentAsk, signal: AbortSignal) => request<Reply>("POST", "/api/composer/segments", body, signal),
   graphOpened: (attempt: string) => post<void>(`/attempts/${attempt}/graph-opened`),

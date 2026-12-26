@@ -1,4 +1,4 @@
-"""Turns speech into words, and a request into a checked plan. It never sees the student's working and never runs an action."""
+"""Turns speech and handwriting into words, and a request into a checked plan. It never marks working and never runs an action."""
 
 import asyncio
 import time
@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import reading
 from .audio import MAX_SECONDS, BadAudio, chunk, decode, find_speech, seconds
 from .phrases import match_phrases
 from .registry import InvalidPlan, validate
@@ -78,6 +79,23 @@ async def transcribe_speech(audio: UploadFile) -> dict:
     if len(chunks) == 1:
         return {"text": heard[0][0]}
     return {"text": join([(part.start_s, words) for part, (_, words) in zip(chunks, heard)])}
+
+
+@app.post("/api/harness/read")
+async def read_handwriting(image: UploadFile) -> dict:
+    """Only copies the writing. The student checks the lines before anything is marked."""
+    png = await image.read(reading.MAX_BYTES + 1)
+    if len(png) > reading.MAX_BYTES:
+        raise HTTPException(422, "too_big")
+    try:
+        reading.check(png)
+        return {"lines": await reading.read(png)}
+    except reading.BadImage:
+        raise HTTPException(422, "bad_image") from None
+    except reading.NothingRead:
+        raise HTTPException(422, "nothing_read") from None
+    except reading.ReadingUnavailable:
+        raise HTTPException(503, "reading_unavailable") from None
 
 
 @app.post("/api/harness/plan")

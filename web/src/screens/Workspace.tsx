@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Content, SessionView } from "../api";
+import { type Content, type SessionView, api } from "../api";
 import { AnswerForm, type FormDraft, readForm } from "../components/AnswerForm";
 import { press } from "../commands";
 import { Dock } from "../components/Dock";
@@ -13,7 +13,7 @@ import { Notice } from "../components/Notice";
 import { Recap } from "../components/Recap";
 import { TopBar } from "../components/TopBar";
 import { WorkingEditor } from "../components/WorkingEditor";
-import { workBottom } from "../ink";
+import { isWorking, picture, workBottom } from "../ink";
 import { lesson, useLesson } from "../lesson";
 import { endMessage, endTitle, nudge, pretty, unitName } from "../words";
 
@@ -91,6 +91,9 @@ function OpenLesson({ view }: { view: SessionView }) {
   const typed = activity.kind === "roots";
   const [draft, setDraft] = useState<Draft>(() => initialDraft(view));
   const [nothingYet, setNothingYet] = useState(false);
+  const [reading, setReading] = useState<"now" | "done" | "failed" | null>(null);
+  const givenUp = useRef("");                                     // the ink that couldn't be read
+  const drafts = useRef(new Map<number, Draft>());                // the lines before and after each reading, for undo
   const left = useCountdown(view);
   const { graph, explanation } = history.present;
   const open = view.phase === "attempting" || view.phase === "reflection";
@@ -102,9 +105,43 @@ function OpenLesson({ view }: { view: SessionView }) {
     lesson.save({ draft: next });
   };
 
+  const area = useRef<HTMLDivElement>(null);
+  const { ink, reads } = history.present;
+  const shown = useRef(reads);
+  const justRead = useRef(false);                                 // false when undo or redo changed the lines
+  useLayoutEffect(() => {
+    if (shown.current === reads) return;
+    drafts.current.set(shown.current, draft);
+    shown.current = reads;
+    const lines = drafts.current.get(reads);
+    setReading(justRead.current ? "done" : null);
+    justRead.current = false;
+    if (open && lines) change(lines);
+  }, [reads]);
+
+  /** Turn ink into lines. The student sees them before anything is marked. */
+  const read = async (ids: string[], lines: string[]) => {
+    setReading("now");
+    setNothingYet(false);
+    try {
+      const found = await api.read(await picture(ink.filter(({ id }) => ids.includes(id))));
+      if (lesson.state.view?.attempt?.id !== attempt.id) return;
+      drafts.current.set(lesson.state.history.present.reads + 1, [...lines, ...found.map((line) => line.replaceAll("^2", "²"))]);
+      justRead.current = true;
+      lesson.dispatch({ type: "read", ids });
+    } catch {
+      givenUp.current = ids.join();
+      setReading("failed");
+    }
+  };
+
   const submit = async () => {
-    if (!open || busy) return;
+    if (!open || busy || reading === "now") return;
     const lines = typed ? (draft as string[]).filter((line) => line.trim()) : [];
+    const ids = typed ? ink.filter(isWorking({ top: area.current!.offsetTop, right: LEFT_COLUMN })).map(({ id }) => id) : [];
+    // Ink that couldn't be read doesn't stop typed work from being checked.
+    if (ids.length > 0 && !(lines.length > 0 && givenUp.current === ids.join())) return read(ids, lines);
+    setReading(null);
     const content: Content | null = typed ? (lines.length ? { lines } : null) : readForm(activity, draft as FormDraft);
     if (!content) {
       setNothingYet(true);
@@ -114,9 +151,7 @@ function OpenLesson({ view }: { view: SessionView }) {
     await lesson.submit(content);
   };
 
-  const area = useRef<HTMLDivElement>(null);
   const [areaHeight, setAreaHeight] = useState(ROOM_TO_WORK);
-  const { ink } = history.present;
   useLayoutEffect(() => {
     const top = area.current!.offsetTop;
     setAreaHeight(workBottom(ink, { top, height: ROOM_TO_WORK, right: LEFT_COLUMN }) - top);
@@ -154,6 +189,9 @@ function OpenLesson({ view }: { view: SessionView }) {
 
           <div className="said" aria-live="polite">
             {nothingYet && <p>{typed ? "Write at least one line first." : "Fill in your answer with whole numbers first."}</p>}
+            {reading === "now" && <p>Reading your writing…</p>}
+            {reading === "done" && <p>I read your writing as this. Fix anything I got wrong, then check it.</p>}
+            {reading === "failed" && <p>I couldn't read that. Tap the page to type it instead.</p>}
             {unread && <p>I couldn't read all of that. This hasn't counted against you.</p>}
             {view.phase === "reflection" && !unread && <><p>{nudge(view)}</p><p>{pretty(attempt.probe ?? "")}</p></>}
             {view.phase === "pending" && <p>Your work is saved. It will be checked in a moment.</p>}
@@ -185,7 +223,7 @@ function OpenLesson({ view }: { view: SessionView }) {
         )}
         right={recap
           ? <button className="primary" disabled={busy} onClick={() => press("next_activity", {})}>Next question</button>
-          : open && <button className="primary" disabled={busy} onClick={submit}>Check my work</button>} />
+          : open && <button className="primary" disabled={busy || reading === "now"} onClick={submit}>Check my work</button>} />
     </>
   );
 }

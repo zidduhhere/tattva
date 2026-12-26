@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { MOST_STROKES, type Stroke, hits, outline, readInk, simplify, workBottom } from "./ink";
+import { isWorking, MOST_STROKES, type Stroke, hits, outline, readInk, simplify, workBottom } from "./ink";
 import { type History, open, reduce } from "./workspace";
 
 const line = (id: string, y = 0, tool: Stroke["tool"] = "pen"): Stroke => ({ id, tool, points: [[0, y, 0.5], [50, y, 0.5], [100, y, 0.5]] });
@@ -69,4 +69,13 @@ test("Tattva writes below the student's work, not over it", () => {
   expect(workBottom([at(100, 480, 560), at(100, 590, 640)], area)).toBe(664);    // one line after another
   expect(workBottom([at(900, 320, 900)], area)).toBe(500);                       // beside the graph
   expect(workBottom([at(100, 800, 900)], area)).toBe(500);                       // a note further down
+});
+
+test("only pen strokes in the working area are working", () => {
+  const area = { top: 300, right: 744 };
+  const at = (tool: "pen" | "highlighter", x: number, y: number): Stroke => ({ id: "s", tool, points: [[x, y, 0.5], [x + 20, y + 20, 0.5]] });
+  expect(isWorking(area)(at("pen", 200, 320))).toBe(true);
+  expect(isWorking(area)(at("highlighter", 200, 320))).toBe(false);
+  expect(isWorking(area)(at("pen", 200, 200))).toBe(false);       // beside the question
+  expect(isWorking(area)(at("pen", 900, 320))).toBe(false);       // on the graph
 });
