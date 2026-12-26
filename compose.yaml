@@ -13,3 +13,19 @@ services:
     build: services/marker
     volumes:
       - ../knowledge_base/knowledge:/knowledge:ro
+
+  learning:
+    <<: *service
+    build: services/learning
+    environment:
+      MARKER_URL: http://marker:8000
+      DEMO_MODE: "1"
+    volumes:
+      - ../knowledge_base/knowledge:/knowledge:ro
+      - lessons:/data
+    depends_on:
+      marker:
+        condition: service_healthy
+
+volumes:
+  lessons:

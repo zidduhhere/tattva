@@ -10,6 +10,7 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import demo
 from .content import load_content
 from .marking import BadContent, HttpMarker
 from .sessions import NotFound, NotNow, Sessions
@@ -76,7 +77,7 @@ def create_app(
     def bad_content(_: Request, error: BadContent):
         return JSONResponse({"detail": "There is nothing to mark yet. Write an answer first."}, 422)
 
-    app.include_router(_routes(sessions), prefix="/api/learning")
+    app.include_router(_routes(sessions, app.state.demo_mode), prefix="/api/learning")
 
     @app.post("/internal/explore")      # not forwarded by the web server
     def explore(body: ExploreBody) -> dict:
@@ -90,7 +91,7 @@ def create_app(
     return app
 
 
-def _routes(sessions: Sessions) -> APIRouter:
+def _routes(sessions: Sessions, demo_mode: bool) -> APIRouter:
     routes = APIRouter()
     lock, content = sessions.store.lock, sessions.content
 
@@ -152,6 +153,18 @@ def _routes(sessions: Sessions) -> APIRouter:
     def topic(learner_id: str) -> dict:
         with lock:
             return sessions.topic(learner_id)
+
+    @routes.get("/learners/{learner_id}/parent-card")
+    def parent_card(learner_id: str) -> dict:
+        with lock:
+            return sessions.parent_card(learner_id)
+
+    @routes.post("/demo/reset")
+    def reset_demo() -> dict:
+        if not demo_mode:
+            raise NotFound("Demo mode is off.")
+        with lock:
+            return demo.reset(sessions)
 
     @routes.get("/units/{unit}")
     def unit_page(unit: str) -> dict:

@@ -8,6 +8,7 @@ from .content import Content, public_activity, short_name
 from .controller import AttemptSummary, Choice, End, Start, choose_activity, next_step
 from .evidence import Observation, State, estimate
 from .marking import BadContent, MarkerDown
+from .parent import parent_card
 from .store import Store
 
 LEARNERS = {"arjun": "Arjun", "guest": "Guest"}
@@ -275,6 +276,17 @@ class Sessions:
                               learner_id)
         return [{"session_id": s["id"], "unit": s["unit"], "goal": s["goal"], "status": s["status"],
                  "outcome": s["outcome"], "updated_at": s["updated_at"], "sample": bool(s["sample"])} for s in rows]
+
+    def parent_card(self, learner_id: str) -> dict:
+        self._learner(learner_id)
+        lessons = self.lessons(learner_id)
+        if not lessons:
+            return parent_card(LEARNERS[learner_id], None, [], [], None, self.content)
+        self._finish_marking(lessons[0]["session_id"])
+        session = self._session(lessons[0]["session_id"])
+        attempts = self._attempts(session["id"])
+        return parent_card(LEARNERS[learner_id], session, attempts, [_summary(a) for a in attempts],
+                           self._phase(session), self.content)
 
     def topic(self, learner_id: str) -> dict:
         self._learner(learner_id)
