@@ -1,6 +1,7 @@
 /** Types and calls for the learning service. One function per route. */
 
 import type { Controls } from "./maths";
+import type { PlanReply } from "./orchestrator";
 
 export type Goal = "quick_revision" | "doubt_resolution";
 export type Phase = "attempting" | "pending" | "reflection" | "recap" | "done";
@@ -50,6 +51,17 @@ export type LessonSummary = {
   updated_at: string; sample: boolean;
 };
 
+export type UnitPage = {
+  id: string; learner_can: string; explanation: string;
+  worked_example: { question: string; steps: string[] } | null;
+};
+
+/** All the harness is told: what is on screen, never the student's name or working. */
+export type PlanContext = {
+  attempt_id: string | null; unit: string | null; phase: string | null;
+  selection: { id: string; type: string } | null; components: { id: string; type: string }[]; available_tools: string[];
+};
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -93,5 +105,8 @@ export const api = {
     post<{ revision: number; session: SessionView }>(`/attempts/${attempt}/submissions`, body),
   hint: (attempt: string) => post<{ level: number; text: string; last: boolean }>(`/attempts/${attempt}/hint`),
   solution: (attempt: string) => post<SessionView>(`/attempts/${attempt}/solution`),
+  explanationOpened: (attempt: string) => post<void>(`/attempts/${attempt}/explanation-opened`),
+  unit: (id: string) => get<UnitPage>(`/units/${id}`),
+  plan: (text: string, context: PlanContext) => request<PlanReply>("POST", "/api/harness/plan", { text, context }),
   graphOpened: (attempt: string) => post<void>(`/attempts/${attempt}/graph-opened`),
 };

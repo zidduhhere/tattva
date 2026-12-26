@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Content, SessionView } from "../api";
 import { AnswerForm, type FormDraft, readForm } from "../components/AnswerForm";
+import { press } from "../commands";
 import { Equation } from "../components/Equation";
+import { Explanation } from "../components/Explanation";
 import { GraphPanel } from "../components/GraphPanel";
 import { Recap } from "../components/Recap";
 import { WorkingEditor } from "../components/WorkingEditor";
-import { controlsFor, parseEquation } from "../maths";
-import { goTo } from "../route";
-import { type Lesson, useLesson } from "../useLesson";
+import { lesson, useLesson } from "../lesson";
 import { endMessage, endTitle, nudge, pretty, unitName } from "../words";
-import { open as openLayout, reduce } from "../workspace";
+
 
 type Draft = string[] | FormDraft;
 
@@ -36,8 +36,15 @@ function useCountdown(view: SessionView | null) {
 }
 
 export function Workspace({ id }: { id: string }) {
-  const lesson = useLesson(id);
-  const { view, problem } = lesson;
+  const state = useLesson();
+  const view = state.view?.session_id === id ? state.view : null;
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    // A command may have opened this lesson already.
+    if (lesson.state.view?.session_id !== id) lesson.open(id).catch((error: Error) => setProblem(error.message));
+    return () => lesson.leave(id);
+  }, [id]);
+
   if (!view) {
     return <div className="page">{problem ? <p role="alert" className="problem">{problem}</p> : <p>Opening your lesson…</p>}</div>;
   }
@@ -46,9 +53,10 @@ export function Workspace({ id }: { id: string }) {
       <div className="page notice">
         <h1>Lesson paused</h1>
         <p>Your work and your place are saved.</p>
+        {problem && <p role="alert" className="problem">{problem}</p>}
         <div className="actions">
-          <button className="primary" onClick={() => lesson.act("resume")}>Carry on</button>
-          <button onClick={() => goTo("/")}>Back to home</button>
+          <button className="primary" onClick={() => lesson.open(id).catch((error: Error) => setProblem(error.message))}>Carry on</button>
+          <button onClick={() => press("navigate_back", {})}>Back to home</button>
         </div>
       </div>
     );
@@ -60,35 +68,24 @@ export function Workspace({ id }: { id: string }) {
         <p>{endMessage(view)}</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
         <div className="actions">
-          <button className="primary" onClick={() => goTo("/")}>Back to home</button>
-          {view.outcome === "achieved" && <button disabled={lesson.busy} onClick={() => lesson.act("next")}>Practise more</button>}
+          <button className="primary" onClick={() => press("navigate_back", {})}>Back to home</button>
+          {view.outcome === "achieved" && <button disabled={state.busy} onClick={() => press("next_activity", {})}>Practise more</button>}
         </div>
       </div>
     );
   }
-  return <OpenLesson key={view.attempt!.id} lesson={lesson} view={view} />;
+  return <OpenLesson key={view.attempt!.id} view={view} />;
 }
 
-function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
+function OpenLesson({ view }: { view: SessionView }) {
+  const { busy, problem, curve, history } = useLesson();
   const activity = view.activity!;
   const attempt = view.attempt!;
   const typed = activity.kind === "roots";
   const [draft, setDraft] = useState<Draft>(() => initialDraft(view));
   const [nothingYet, setNothingYet] = useState(false);
   const left = useCountdown(view);
-  const curve = useMemo(() => parseEquation(activity.equation), [activity.equation]);
-  const [history, dispatch] = useReducer(reduce, view.layout,
-    (saved) => openLayout(saved, curve ? controlsFor(curve, view.controls) : undefined));
-  const { save } = lesson;
-  const firstLayout = useRef(history.present);
-  useEffect(() => {
-    if (history.present !== firstLayout.current && !history.dragFrom) save({ layout: history.present });
-  }, [history, save]);
-
-  const showGraph = async (position: "beside" | "below" = "beside") => {
-    if (curve && await lesson.graphOpened()) dispatch({ type: "openGraph", position, coeffs: curve });
-  };
-  const graph = curve && history.present.graph && <GraphPanel history={history} original={curve} dispatch={dispatch} />;
+  const { graph, explanation } = history.present;
   const open = view.phase === "attempting" || view.phase === "reflection";
   const unread = view.phase !== "recap" && attempt.evaluation?.result === "cannot_judge";
 
@@ -99,7 +96,7 @@ function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
   };
 
   const submit = async () => {
-    if (!open || lesson.busy) return;
+    if (!open || busy) return;
     const lines = typed ? (draft as string[]).filter((line) => line.trim()) : [];
     const content: Content | null = typed ? (lines.length ? { lines } : null) : readForm(activity, draft as FormDraft);
     if (!content) {
@@ -116,9 +113,9 @@ function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
         <div className="page-top">
           <span>{unitName(activity.unit)}{view.sample && <span className="tag">Sample data</span>}</span>
           {left !== null && <span className="time">{left >= 60 ? `${Math.ceil(left / 60)} min left` : `${left} s left`}</span>}
-          <button onClick={() => lesson.act("pause")}>Pause</button>
+          <button onClick={() => press("pause_session", {})}>Pause</button>
         </div>
-        <h1 id="question" className="question">{pretty(activity.prompt)}</h1>
+        <h1 id="question" className="question" tabIndex={-1} onPointerDown={() => lesson.select("question")}>{pretty(activity.prompt)}</h1>
         <p className="question-equation" aria-label={activity.accessible_prompt}><Equation text={activity.equation} large /></p>
         {attempt.repeat && <p className="quiet">You've seen this one before, so it's for practice.</p>}
 
@@ -134,24 +131,25 @@ function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
           )}
           {view.phase === "pending" && <p className="nudge">Your work is saved. It will be checked in a moment.</p>}
         </div>
-        {lesson.problem && <p role="alert" className="problem">{lesson.problem}{" "}
-          {lesson.problem.includes("another tab") && <button onClick={lesson.refresh}>Refresh</button>}</p>}
+        {problem && <p role="alert" className="problem">{problem}{" "}
+          {problem.includes("another tab") && <button onClick={() => void lesson.refresh()}>Refresh</button>}</p>}
 
         {open && (
           <div className="actions">
-            <button className="primary" disabled={lesson.busy} onClick={submit}>Check my work</button>
+            <button className="primary" disabled={busy} onClick={submit}>Check my work</button>
           </div>
         )}
-        {history.present.graph === "below" && graph}
+        {graph === "below" && <GraphPanel />}
       </section>
 
       <aside className="page right-page" aria-label="Graph and help">
-        {history.present.graph === "beside" && graph}
+        {explanation && <Explanation unit={explanation} />}
+        {graph === "beside" && <GraphPanel />}
         {view.phase === "recap" ? (
           <>
             <Recap view={view} />
             <div className="actions">
-              <button className="primary" disabled={lesson.busy} onClick={() => lesson.act("next")}>Next question</button>
+              <button className="primary" disabled={busy} onClick={() => press("next_activity", {})}>Next question</button>
             </div>
           </>
         ) : (
@@ -163,15 +161,16 @@ function OpenLesson({ lesson, view }: { lesson: Lesson; view: SessionView }) {
             )}
             <div className="actions">
               {attempt.hints.length < 5 && (
-                <button disabled={!open || lesson.busy} onClick={lesson.hint}>{attempt.hints.length ? "Another hint" : "Give me a hint"}</button>
+                <button disabled={!open || busy} onClick={() => press("request_hint", {})}>{attempt.hints.length ? "Another hint" : "Give me a hint"}</button>
               )}
-              <button disabled={!open || lesson.busy} onClick={lesson.solution}>Show the solution</button>
+              <button disabled={!open || busy} onClick={() => press("show_solution", {})}>Show the solution</button>
+              {!explanation && <button disabled={!open || busy} onClick={() => press("explain_unit", { unit: activity.unit })}>Explain this skill</button>}
             </div>
           </>
         )}
-        {curve && !history.present.graph && (
+        {curve && !graph && (
           <div className="offer">
-            <button disabled={view.graph_locked || lesson.busy || view.phase === "pending"} onClick={() => showGraph()}>Show the graph</button>
+            <button disabled={view.graph_locked || busy || view.phase === "pending"} onClick={() => press("show_graph", { source: null, position: "beside" })}>Show the graph</button>
             {view.graph_locked && <p className="quiet">Make your prediction first. The graph opens after you check your answer.</p>}
             {!view.graph_locked && open && <p className="quiet">The graph shows the answers, so this question will count as done with help.</p>}
           </div>

@@ -137,7 +137,7 @@ def test_one_correction(student):
     assert student.submit(*RIGHT).status_code == 409
 
 
-@pytest.mark.parametrize("action", ["hint", "solution", "graph-opened"])
+@pytest.mark.parametrize("action", ["hint", "solution", "graph-opened", "explanation-opened"])
 def test_help_marks_attempt_assisted(student, action):
     student.start()
     assert student.attempt(action).status_code in (200, 204)

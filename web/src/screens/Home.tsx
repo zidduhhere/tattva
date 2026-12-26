@@ -1,20 +1,14 @@
 import { useEffect, useState } from "react";
 import { type LessonSummary, api } from "../api";
+import { lesson } from "../lesson";
 import { goTo } from "../route";
-import { unitName } from "../words";
+import { unitName, when } from "../words";
 
 const LENGTHS: [string, number | null][] = [["10 minutes", 600], ["20 minutes", 1200], ["No limit", null]];
 const PATHS = [
   { path: "factorisation", action: "Start factorising", about: "Solve an equation by splitting it into brackets.", sample: "x² − 5x + 6 = 0" },
   { path: "discriminant", action: "Start graphs and roots", about: "Predict where a curve meets the axis before you see it.", sample: "y = x² − 2x − 3" },
 ];
-
-export function when(iso: string): string {
-  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((day(new Date()) - day(new Date(iso))) / 86_400_000);
-  if (days <= 0) return "today";
-  return days === 1 ? "yesterday" : `${days} days ago`;
-}
 
 export function Home({ learner }: { learner: string }) {
   const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
@@ -34,15 +28,15 @@ export function Home({ learner }: { learner: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      const view = await api.start({ learner_id: learner, goal: "quick_revision", path, budget_s: LENGTHS[minutes]![1] });
-      goTo(`/session/${view.session_id}`);
+      await lesson.start({ learner_id: learner, goal: "quick_revision", path, budget_s: LENGTHS[minutes]![1] });
+      goTo(`/session/${lesson.state.view!.session_id}`);
     } catch (error) {
       setProblem((error as Error).message);
       setBusy(false);
     }
   };
 
-  const open = lessons?.filter((lesson) => lesson.status !== "ended") ?? [];
+  const open = lessons?.filter((found) => found.status !== "ended") ?? [];
   return (
     <div className="page home">
       <h1>What would you like to work on?</h1>
@@ -52,12 +46,12 @@ export function Home({ learner }: { learner: string }) {
         <section aria-labelledby="carry-on">
           <h2 id="carry-on">Pick up where you stopped</h2>
           <ul className="lesson-list">
-            {open.slice(0, 3).map((lesson) => (
-              <li key={lesson.session_id}>
-                <button className="lesson-row" onClick={() => goTo(`/session/${lesson.session_id}`)}>
-                  <strong>Carry on with {unitName(lesson.unit).toLowerCase()}</strong>
-                  <span>Last opened {when(lesson.updated_at)}</span>
-                  {lesson.sample && <span className="tag">Sample data</span>}
+            {open.slice(0, 3).map((past) => (
+              <li key={past.session_id}>
+                <button className="lesson-row" onClick={() => goTo(`/session/${past.session_id}`)}>
+                  <strong>Carry on with {unitName(past.unit).toLowerCase()}</strong>
+                  <span>Last opened {when(past.updated_at)}</span>
+                  {past.sample && <span className="tag">Sample data</span>}
                 </button>
               </li>
             ))}

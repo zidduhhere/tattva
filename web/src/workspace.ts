@@ -29,10 +29,11 @@ export function open(saved?: unknown, controls = DEFAULT_CONTROLS): History {
 function readSaved(saved: unknown): Partial<Layout> {
   const layout = (saved ?? {}) as Partial<Layout>;
   const q = layout.exploring;
+  const explanation = typeof layout.explanation === "string" ? layout.explanation : null;
   const usable = q && [q.a, q.b, q.c].every(Number.isInteger) && q.a !== 0;
-  if (!usable || !(layout.graph === "beside" || layout.graph === "below")) return {};
+  if (!usable || !(layout.graph === "beside" || layout.graph === "below")) return { explanation };
   const adjustable = (Array.isArray(layout.adjustable) ? layout.adjustable : []).filter((n) => "abc".includes(n));
-  return { graph: layout.graph, exploring: q, adjustable };
+  return { graph: layout.graph, exploring: q, adjustable, explanation };
 }
 
 export function reduce(history: History, action: Action): History {

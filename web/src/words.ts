@@ -59,3 +59,10 @@ export const NATURE: Record<string, string> = {
   one_repeated: "One repeated real root",
   no_real: "No real roots",
 };
+
+export function when(iso: string): string {
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(new Date(iso))) / 86_400_000);
+  if (days <= 0) return "today";
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}

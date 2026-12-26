@@ -149,6 +149,12 @@ def _routes(sessions: Sessions, demo_mode: bool) -> APIRouter:
             sessions.graph_opened(attempt_id)
         return Response(status_code=204)
 
+    @routes.post("/attempts/{attempt_id}/explanation-opened", status_code=204)
+    def explanation_opened(attempt_id: str) -> Response:
+        with lock:
+            sessions.explanation_opened(attempt_id)
+        return Response(status_code=204)
+
     @routes.get("/topic")
     def topic(learner_id: str) -> dict:
         with lock:

@@ -203,6 +203,12 @@ class Sessions:
         if self._phase(session) in ("attempting", "reflection"):
             self._mark_help(attempt)
 
+    def explanation_opened(self, attempt_id: str) -> None:
+        """A worked example of the same skill is help, as a hint is."""
+        session, attempt = self._load_attempt(attempt_id)
+        if self._phase(session) in ("attempting", "reflection"):
+            self._mark_help(attempt)
+
     def _mark_help(self, attempt: dict) -> None:
         column = "correction_assisted" if _counted(attempt) else "assisted"
         self.store.update("attempt", attempt["id"], **{column: 1})
