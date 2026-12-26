@@ -2,6 +2,7 @@ import { RIGHT, expect, say, startRevision, submit, test, writeLines } from "./h
 
 test("six topics, one of them ready", async ({ page }) => {
   await page.goto("/");
+  expect(await page.locator(".topic-name").first().evaluate((name) => getComputedStyle(name).fontFamily)).toContain("Hanken Grotesk");
   await expect(page.getByRole("heading", { name: "What shall we learn today?" })).toBeVisible();
   await expect(page.locator(".topic")).toHaveCount(6);
   await page.getByRole("button", { name: /^Geometry/ }).click();
@@ -81,14 +82,37 @@ for (const height of [720, 800, 1000]) {
   });
 }
 
-test("nothing is cut off by the top bar, and its buttons stay in reach", async ({ page }) => {
+const clear = "rgba(0, 0, 0, 0)";
+
+test("the header is bare: no backgrounds, and it scrolls away with the page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 500 });
-  await page.goto("/quadratics");
-  const bar = page.locator(".top-bar");
-  expect(await bar.evaluate((element) => { const { backgroundColor, backgroundImage } = getComputedStyle(element); return [backgroundColor, backgroundImage]; }))
-    .toEqual(["rgba(0, 0, 0, 0)", "none"]);
+  await startRevision(page);
+  const more = page.getByRole("button", { name: "More" });
+  await more.hover();
+  for (const part of [page.locator(".top-bar"), page.locator(".top-right"), more]) {
+    expect(await part.evaluate((element) => { const { backgroundColor, backgroundImage, boxShadow } = getComputedStyle(element); return [backgroundColor, backgroundImage, boxShadow]; }))
+      .toEqual([clear, "none", "none"]);
+  }
   await page.evaluate(() => window.scrollTo(0, 150));
-  expect((await page.locator(".wordmark").boundingBox())!.y).toBeLessThan(-60);
+  expect((await more.boundingBox())!.y).toBeLessThan(-60);
+});
+
+test("the learning header holds the logo, the topic, undo, redo and more", async ({ page }) => {
+  for (const open of [() => page.goto("/explore/root_nature"), () => page.goto("/quadratics"), () => startRevision(page)]) {
+    await open();
+    await expect(page.getByRole("heading", { level: 1 }).or(page.getByRole("article")).first()).toBeVisible();
+    await expect.poll(() => page.locator(".top-bar button").evaluateAll((all) => all.map((button) => button.getAttribute("aria-label"))))
+      .toEqual(["Quadratic equations. Go somewhere else", "Undo", "Redo", "More"]);
+    await expect(page.locator(".top-bar")).toHaveText(/^tattva\s*Quadratic equations\s*$/);
+  }
+});
+
+test("an open menu stays open when the page moves the focus, and closes when tabbed out of", async ({ page }) => {
+  await startRevision(page);
   await page.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("button", { name: "Type a request" })).toBeInViewport();
+  await page.getByRole("heading", { level: 1 }).evaluate((heading) => heading.focus());      // as when marking finishes
+  await expect(page.locator(".menu-list")).toBeVisible();
+  await page.getByRole("button", { name: "Type a request" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".menu-list")).toHaveCount(0);
 });

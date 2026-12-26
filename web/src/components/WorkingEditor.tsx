@@ -66,7 +66,6 @@ export function WorkingEditor({ lines, evaluation, readOnly, onChange, onSubmit 
               ref={(element) => { inputs.current[index] = element; }}
               aria-label={`Line ${number}`} aria-invalid={looksOff || undefined}
               value={line} readOnly={readOnly} maxLength={200} autoComplete="off" autoCapitalize="off" spellCheck={false}
-              placeholder={index === 0 && lines.length === 1 ? "Write here, or tap to type" : undefined}
               onChange={(event) => edit(index, event.target.value)}
               onKeyDown={(event) => onKey(event, index)}
             />

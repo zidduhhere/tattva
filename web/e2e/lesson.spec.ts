@@ -31,12 +31,13 @@ test("solve, see the first wrong line, correct it, pause and come back", async (
   await expect(page.getByRole("heading", { name: "Goal reached" })).toBeVisible();
 });
 
-test("a double click sends one submission", async ({ page }) => {
+test("asking twice sends one submission", async ({ page }) => {
   let sent = 0;
   page.on("request", (r) => { if (r.url().endsWith("/submissions")) sent += 1; });
   await startRevision(page);
   await writeLines(page, WRONG);
-  await page.getByRole("button", { name: "Check my work" }).dblclick();
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(page.getByTestId("mark-3")).toBeVisible();
   expect(sent).toBe(1);
 });

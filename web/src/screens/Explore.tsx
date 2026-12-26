@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { press } from "../commands";
 import { Dock } from "../components/Dock";
+import type { Item } from "../components/Menu";
 import { Notice } from "../components/Notice";
 import { OnDots, Page } from "../components/Page";
 import { SceneGraph } from "../components/Scene";
@@ -15,8 +16,8 @@ import { TIMES, facts, outcome, showing } from "../segment";
 import { pretty, unitName } from "../words";
 
 const STARTS: [Strategy, string][] = [
-  ["experience_first", "The curve"], ["problem_first", "A problem"],
-  ["intuition_first", "A picture"], ["explanation_first", "The formula"],
+  ["experience_first", "Start from the curve"], ["problem_first", "Start from a problem"],
+  ["intuition_first", "Start from a picture"], ["explanation_first", "Start from the formula"],
 ];
 const LESSON_LENGTH_S = 600;
 
@@ -49,25 +50,21 @@ export function Explore() {
   const segment = showing(state);
   const untouched = scene.c === segment.scene.c && scene.line === segment.scene.line;
   const last = state.current;
+  const more: Item[] = [
+    ...STARTS.map(([strategy, label]) => ({ label, on: segment.strategy === strategy,
+      pick: () => { if (segment.strategy !== strategy) press("explore", { request: null, strategy }); } })),
+    { label: "Check what I've learned", pick: () => void check(), disabled: checking === "", note: "Exploring isn't marked. This is." },
+  ];
   return (
     <>
-      <TopBar title={unitName(UNIT)} undo={{ back: state.history.length > 0, forward: null }} />
+      <TopBar title="Quadratic equations" undo={{ back: state.history.length > 0, forward: false }} more={more} />
       <Page ink={state.ink} onDraw={explore.draw} onErase={explore.erase}>
-        <div className="starts" role="group" aria-labelledby="start-from">
-          <span id="start-from">Start from</span>
-          {STARTS.map(([strategy, label]) => (
-            <button key={strategy} aria-pressed={segment.strategy === strategy}
-              onClick={() => { if (segment.strategy !== strategy) press("explore", { request: null, strategy }); }}>{label}</button>
-          ))}
-          <span className="quiet">Exploring isn't marked.</span>
-        </div>
         {state.segments.slice(0, last).map((each, index) => (
           <SegmentText key={index} segment={each} scene={each.scene} current={false} added={false} />
         ))}
         <SegmentText key={last} segment={segment} scene={scene} current added={last > 0}>
           <div className="actions">
             {segment.follow_ups.map(({ label, request }) => <button key={label} onClick={() => press("explore", { request, strategy: null })}>{label}</button>)}
-            <button disabled={checking === ""} onClick={check}>Check what I've learned</button>
           </div>
           {checking && <p role="alert" className="problem">{checking}</p>}
           {writing && (

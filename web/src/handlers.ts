@@ -157,8 +157,11 @@ export const handlers: Handlers = {
   },
 
   async show_graph({ position }) {
+    const alone = lesson.state.view?.attempt?.assisted === false;
     await openGraph(position);
-    return { says: `Here's the graph. ${describe(lesson.state.history.present.exploring!)}`, gives: "graph" };
+    const { view, history } = lesson.state;
+    const cost = alone && view!.attempt!.assisted ? " This question now counts as done with help." : "";
+    return { says: `Here's the graph. ${describe(history.present.exploring!)}${cost}`, gives: "graph" };
   },
 
   async make_adjustable({ coefficient, value }) {

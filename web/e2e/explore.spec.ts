@@ -1,15 +1,21 @@
 import type { Page, Route } from "@playwright/test";
-import { RIGHT, expect, say, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, pick, say, startRevision, submit, test, writeLines } from "./helpers";
 
 const says = (page: Page) => page.getByTestId("graph-says");
 const steps = (page: Page) => page.getByRole("article");
+
+async function isOn(page: Page, start: string) {
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("button", { name: start })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+}
 
 async function explore(page: Page, start?: string) {
   await page.goto("/explore/root_nature");
   await expect(steps(page)).toHaveCount(1);
   if (start) {
-    await page.getByRole("button", { name: start, exact: true }).click();
-    await expect(page.getByRole("button", { name: start, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await pick(page, start);
+    await isOn(page, start);
   }
 }
 
@@ -41,7 +47,7 @@ async function writer(page: Page, answer: (route: Route, written: object) => Pro
 }
 
 test("the target height gives two crossings, one, then none, without asking anyone", async ({ page }) => {
-  await explore(page, "A problem");
+  await explore(page, "Start from a problem");
   await page.getByRole("button", { name: "Twice" }).click();
   await expect(says(page)).toHaveText("The ball is 15 m high at two moments: on the way up and on the way down.");
   const calls: string[] = [];
@@ -67,16 +73,16 @@ test("the curve moves up and down only", async ({ page }) => {
 
 test("each of the four starts opens, marked as reviewed", async ({ page }) => {
   await explore(page);
-  for (const start of ["A problem", "A picture", "The formula", "The curve"]) {
-    await page.getByRole("button", { name: start, exact: true }).click();
-    await expect(page.getByRole("button", { name: start, exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const start of ["Start from a problem", "Start from a picture", "Start from the formula", "Start from the curve"]) {
+    await pick(page, start);
+    await isOn(page, start);
     await expect(steps(page).last()).toContainText("Reviewed content");
   }
 });
 
 test("why adds an explanation below, keeps the earlier one, and undo goes back", async ({ page }) => {
   await writer(page, (route, json) => route.fulfill({ json }));
-  await explore(page, "A problem");
+  await explore(page, "Start from a problem");
   await drag(page, /^Line/, 0, 5);
   const before = await steps(page).count();
   await say(page, "Why?");
@@ -117,7 +123,7 @@ test("the scene still works while an explanation is written, and it can be cance
 });
 
 test("closing and coming back restores everything", async ({ page }) => {
-  await explore(page, "A problem");
+  await explore(page, "Start from a problem");
   await page.getByRole("button", { name: "Once" }).click();
   await drag(page, /^Line/, 0, 10);
   const texts = await steps(page).allTextContents();
@@ -136,7 +142,7 @@ test("checking starts a question with the graph hidden, and exploring alone prov
   await explore(page);
   await drag(page, /^Curve/, 0, 2);
   expect(await state()).toBe("UNKNOWN");
-  await page.getByRole("button", { name: "Check what I've learned" }).click();
+  await pick(page, "Check what I've learned");
   await expect(page.getByText("then choose the reason")).toBeVisible();
   await expect(page.getByTestId("graph")).toHaveCount(0);
   expect(await state()).toBe("UNKNOWN");

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { RIGHT, expect, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, pick, startRevision, submit, test, writeLines } from "./helpers";
 
 const strokes = (page: Page) => page.locator("[data-ink]");
 const tool = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -47,10 +47,11 @@ test("a tap with the pen reaches what is under it, and a stroke does not press i
   await line.click();
   await expect(line).toBeFocused();
   await expect(strokes(page)).toHaveCount(0);
-  const button = (await page.getByRole("button", { name: "Show the graph" }).boundingBox())!;
-  await scribble(page, [button.x + 8, button.y + 20], [button.x + button.width - 8, button.y + 20]);
+  await page.goto("/quadratics");
+  const button = (await page.getByRole("button", { name: "Practise graphs and roots" }).boundingBox())!;
+  await scribble(page, [button.x + 8, button.y + 14], [button.x + button.width - 8, button.y + 14]);
   await expect(strokes(page)).toHaveCount(1);
-  await expect(page.getByTestId("graph")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/quadratics$/);
 });
 
 test("one sweep of the eraser removes what it touched, as one step", async ({ page }) => {
@@ -67,7 +68,7 @@ test("the graph's handles work while holding the pen", async ({ page }) => {
   await startRevision(page);
   await writeLines(page, RIGHT);
   await submit(page);
-  await page.getByRole("button", { name: "Show the graph" }).click();
+  await pick(page, "Show the graph");
   await expect(page.getByTestId("note")).toBeVisible();
   const dot = (await page.getByRole("slider", { name: /^Curve/ }).locator(".handle-dot").boundingBox())!;
   await page.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
@@ -98,7 +99,7 @@ test("the graph's numbers sit on the page's dots, before and after a drag", asyn
   await startRevision(page);
   await writeLines(page, RIGHT);
   await submit(page);
-  await page.getByRole("button", { name: "Show the graph" }).click();
+  await pick(page, "Show the graph");
   await expect.poll(() => offDots(page)).toBeLessThan(0.8);
   await page.getByRole("slider", { name: /^Curve/ }).focus();
   for (let i = 0; i < 12; i += 1) await page.keyboard.press("ArrowDown");
@@ -111,7 +112,7 @@ test("a hint is written below the student's ink", async ({ page }) => {
   await startRevision(page);
   const line = (await page.getByRole("textbox", { name: "Line 1" }).boundingBox())!;
   for (const drop of [80, 160, 240, 310]) await scribble(page, [line.x + 40, line.y + drop], [line.x + 240, line.y + drop]);
-  await page.getByRole("button", { name: "Give me a hint" }).click();
+  await pick(page, "Give me a hint");
   const hint = (await page.locator(".hints li").boundingBox())!;
   const ink = (await strokes(page).last().boundingBox())!;
   expect(hint.y).toBeGreaterThan(ink.y + ink.height);
@@ -168,9 +169,31 @@ test("the pen draws on the home page, and a tap still opens a topic", async ({ p
   await expect(page).toHaveURL(/\/quadratics$/);
 });
 
-test("the toolbar is a low, long bar", async ({ page }) => {
+test("the toolbar is small", async ({ page }) => {
   await page.goto("/");
   const bar = (await page.getByRole("group", { name: "Tools" }).boundingBox())!;
-  expect(bar.height).toBeLessThan(56);
-  expect(bar.width).toBeGreaterThan(330);
+  expect(bar.height).toBeLessThan(54);
+  expect(bar.width).toBeLessThan(230);
+});
+
+test("undo and redo work from the keyboard, also before a lesson", async ({ page }) => {
+  for (const open of [() => page.goto("/quadratics"), () => startRevision(page)]) {
+    await open();
+    await page.getByRole("button", { name: "Undo" }).waitFor();
+    await scribble(page, [300, 490], [420, 500]);
+    await expect(strokes(page)).toHaveCount(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(strokes(page)).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(strokes(page)).toHaveCount(1);
+  }
+});
+
+test("the tool in hand is marked without a filled background", async ({ page }) => {
+  await page.goto("/");
+  const pen = page.getByRole("button", { name: "Pen" });
+  await pen.hover();
+  expect(await pen.evaluate((button) => getComputedStyle(button).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  const mark = (name: string) => page.getByRole("button", { name }).evaluate((button) => getComputedStyle(button, "::after").content);
+  expect([await mark("Pen"), await mark("Eraser")]).toEqual(['""', "none"]);
 });

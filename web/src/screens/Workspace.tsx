@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Content, type SessionView, api } from "../api";
 import { AnswerForm, type FormDraft, readForm } from "../components/AnswerForm";
 import { press } from "../commands";
@@ -15,7 +15,7 @@ import { TopBar } from "../components/TopBar";
 import { WorkingEditor } from "../components/WorkingEditor";
 import { isWorking, picture, workBottom } from "../ink";
 import { lesson, useLesson } from "../lesson";
-import { endMessage, endTitle, nudge, pretty, recapTitle, unitName } from "../words";
+import { endMessage, endTitle, nudge, pretty, recapTitle } from "../words";
 
 const ROOM_TO_WORK = 240;       // page units left free under a question
 const LEFT_COLUMN = 744;
@@ -172,9 +172,21 @@ function OpenLesson({ view }: { view: SessionView }) {
     setAreaHeight(workBottom(ink, { top, height: ROOM_TO_WORK, right: LEFT_COLUMN }) - top);
   }, [ink, view]);
 
+  /** The whole space is the student's. A tap anywhere in it carries on typing on the last line. */
+  const startTyping = (event: MouseEvent) => {
+    if (typed && event.target === event.currentTarget) [...area.current!.querySelectorAll("input")].at(-1)?.focus();
+  };
+
   const hints = attempt.hints;
   const recap = view.phase === "recap";
   const more: Item[] = [
+    ...(recap ? [{ label: "Next question", pick: () => press("next_activity", {}), disabled: busy }] : [
+      { label: "Check my work", pick: () => void submit(), disabled: !open || busy || reading === "now" },
+      { label: hints.length ? "Give me another hint" : "Give me a hint", pick: () => press("request_hint", {}), disabled: !open || busy || hints.length >= 5 }]),
+    ...(curve && !graph ? [{
+      label: "Show the graph", pick: () => press("show_graph", { source: null, position: "beside" }),
+      disabled: view.graph_locked || busy || view.phase === "pending",
+      note: view.graph_locked ? "After your prediction" : open && !attempt.assisted ? "This will count as done with help" : undefined }] : []),
     { label: "Explain this skill", pick: () => press("explain_unit", { unit: activity.unit }), disabled: explanation !== null || recap || busy },
     { label: "Show the solution", pick: () => press("show_solution", {}), disabled: !open || busy },
     { label: "Read the question aloud", pick: () => press("read_aloud", { target: "question" }) },
@@ -183,12 +195,7 @@ function OpenLesson({ view }: { view: SessionView }) {
 
   return (
     <>
-      <TopBar title={unitName(activity.unit)} more={more}
-        aside={<>
-          {view.sample && <span className="tag">Sample data</span>}
-          {left !== null && <span className="time">{left >= 60 ? `${Math.ceil(left / 60)} min left` : `${left} s left`}</span>}
-        </>}
-        undo={{ back: history.past.length > 0, forward: history.future.length > 0 }} />
+      <TopBar title="Quadratic equations" more={more} undo={{ back: history.past.length > 0, forward: history.future.length > 0 }} />
       <Page ink={ink} onDraw={(stroke) => lesson.dispatch({ type: "draw", stroke })} onErase={(ids) => lesson.dispatch({ type: "erase", ids })}>
         <section className="column" aria-labelledby="question">
           <h1 id="question" className="hand-title" tabIndex={-1} onPointerDown={() => lesson.select("question")}>
@@ -196,7 +203,7 @@ function OpenLesson({ view }: { view: SessionView }) {
           <p className="question-equation" aria-label={activity.accessible_prompt}><Equation text={activity.equation} large /></p>
           {attempt.repeat && <p className="quiet">You've seen this one before, so it's for practice.</p>}
 
-          <div ref={area} className="work" style={{ minHeight: areaHeight }}>
+          <div ref={area} className="work" style={{ minHeight: areaHeight }} onClick={startTyping}>
             {typed
               ? <WorkingEditor lines={draft as string[]} evaluation={attempt.evaluation} readOnly={!open} onChange={change} onSubmit={() => void submit()} />
               : <AnswerForm activity={activity} draft={draft as FormDraft} disabled={!open} onChange={change} />}
@@ -217,28 +224,19 @@ function OpenLesson({ view }: { view: SessionView }) {
             <ol className="hints" aria-live="polite">{hints.map((hint) => <li key={hint}><Hand>{pretty(hint)}</Hand></li>)}</ol>
           )}
           {recap && <Recap view={view} />}
-          <div className="actions">
-            {recap && <button disabled={busy} onClick={() => press("next_activity", {})}>Next question</button>}
-            {open && <button disabled={busy || reading === "now"} onClick={() => void submit()}>Check my work</button>}
-            {!recap && hints.length < 5 && (
-              <button disabled={!open || busy} onClick={() => press("request_hint", {})}>{hints.length ? "Another hint" : "Give me a hint"}</button>
-            )}
-          </div>
+          {recap && <div className="actions"><button disabled={busy} onClick={() => press("next_activity", {})}>Next question</button></div>}
           {graph === "below" && <GraphPanel />}
         </section>
 
         <aside className="column" aria-label="Graph and help">
           {graph === "beside" && <GraphPanel />}
-          {curve && !graph && (
-            <div className="offer">
-              <button disabled={view.graph_locked || busy || view.phase === "pending"} onClick={() => press("show_graph", { source: null, position: "beside" })}>Show the graph</button>
-              {view.graph_locked && <p className="quiet">Make your prediction first. The graph opens after you check your answer.</p>}
-              {!view.graph_locked && open && <p className="quiet">It shows the answers, so this question will count as done with help.</p>}
-            </div>
-          )}
           {explanation && <Explanation unit={explanation} />}
         </aside>
       </Page>
+      <p className="aside">
+        {left !== null && <span>{left >= 60 ? `${Math.ceil(left / 60)} min left` : `${left} s left`}</span>}
+        {view.sample && <span className="tag">Sample data</span>}
+      </p>
       <Dock />
     </>
   );

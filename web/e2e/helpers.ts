@@ -30,16 +30,21 @@ export async function writeLines(page: Page, lines: string[]) {
   }
 }
 
+/** Everything that can be asked for aloud is in the menu too. */
+export async function pick(page: Page, name: string) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.locator(".menu-list").getByRole("button", { name }).click();
+}
+
 export async function submit(page: Page) {
-  await page.getByRole("button", { name: "Check my work" }).click();
+  await pick(page, "Check my work");
 }
 
 /** The box for typed requests stays shut until it is wanted. */
 export async function openBox(page: Page) {
   const box = page.getByRole("textbox", { name: "Ask Tattva" });
   if (await box.isVisible()) return box;
-  await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("button", { name: "Type a request" }).click();
+  await pick(page, "Type a request");
   return box;
 }
 
@@ -50,6 +55,5 @@ export async function say(page: Page, text: string) {
 }
 
 export async function pause(page: Page) {
-  await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("button", { name: "Pause" }).click();
+  await pick(page, "Pause");
 }

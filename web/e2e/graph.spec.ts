@@ -1,11 +1,11 @@
 import type { Page } from "@playwright/test";
-import { RIGHT, expect, pause, newGuest, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, pause, pick, newGuest, startRevision, submit, test, writeLines } from "./helpers";
 
 async function openGraph(page: Page) {
   await startRevision(page);
   await writeLines(page, RIGHT);
   await submit(page);
-  await page.getByRole("button", { name: "Show the graph" }).click();
+  await pick(page, "Show the graph");
   await expect(page.getByTestId("graph-says")).toHaveText("The curve crosses the x-axis at 2 and 3.");
 }
 
@@ -91,11 +91,16 @@ test("the graph comes back after reopening the lesson", async ({ page }) => {
 test("the graph waits for the prediction", async ({ page }) => {
   await page.goto("/quadratics");
   await page.getByRole("button", { name: "Practise graphs and roots" }).click();
-  await expect(page.getByRole("button", { name: "Show the graph" })).toBeDisabled();
-  await expect(page.getByText("Make your prediction first")).toBeVisible();
+  await page.getByRole("radio", { name: "Never" }).waitFor();
+  const graph = page.getByRole("button", { name: "Show the graph" });
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(graph).toBeDisabled();
+  await expect(graph).toContainText("After your prediction");
+  await page.keyboard.press("Escape");
   await page.getByRole("radio", { name: "Never" }).check();
   await submit(page);
-  await expect(page.getByRole("button", { name: "Show the graph" })).toBeEnabled();
+  await pick(page, "Show the graph");
+  await expect(page.getByTestId("graph")).toBeVisible();
 });
 
 test("dragging works by touch and does not scroll the page", async ({ browser }) => {

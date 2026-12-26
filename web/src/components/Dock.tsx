@@ -120,7 +120,7 @@ export function Dock() {
           ))}
           <span className="tool-gap" />
           <button className={recording ? "talk is-live" : "talk"} aria-label={recording ? "Stop and send" : "Talk"}
-            title={recording ? "Stop and send" : "Talk"} onClick={talk}><Icon name="voice" /></button>
+            title={recording ? "Stop and send" : inLesson ? "Talk: “check my work”, “give me a hint”, “show the graph”" : "Talk"} onClick={talk}><Icon name="voice" /></button>
         </div>
     </section>
   );

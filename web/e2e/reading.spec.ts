@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
-import { expect, startRevision, test } from "./helpers";
+import { expect, pick, startRevision, test } from "./helpers";
 
 const strokes = (page: Page) => page.locator("[data-ink]");
-const check = (page: Page) => page.getByRole("button", { name: "Check my work" }).click();
+const check = (page: Page) => pick(page, "Check my work");
 const line = (page: Page, n: number) => page.getByRole("textbox", { name: `Line ${n}` });
 
 async function stroke(page: Page, x: number, y: number) {

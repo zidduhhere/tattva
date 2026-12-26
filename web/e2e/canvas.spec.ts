@@ -49,12 +49,19 @@ test("the time left can be changed in a lesson", async ({ page }) => {
 });
 
 test("a why question opens exploring with an answer", async ({ page }) => {
+  // As if no model could answer: the reviewed text comes back with a note.
+  await page.route("**/api/composer/segments", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.request === null) return route.continue();
+    const reply = await (await route.fetch({ postData: JSON.stringify({ ...body, request: null, scene: null, recent: [] }) })).json();
+    await route.fulfill({ json: { ...reply, note: "A new explanation wasn't available, so here is the reviewed one." } });
+  });
   await page.goto("/quadratics");
   await page.getByRole("button", { name: "Why do some curves never touch the x-axis?" }).click();
   await expect(page).toHaveURL(/\/explore\/root_nature$/);
-  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByTestId("command-says")).toContainText("A new explanation wasn't available");
   await expect(page.getByTestId("graph")).toBeVisible();
-  await expect(page.getByTestId("command-says")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(1);           // the same text is not written twice
 });
 
 test("work is checked when the student asks for it", async ({ page }) => {
@@ -96,7 +103,29 @@ test("what was understood clears away by itself", async ({ page }) => {
   await page.clock.install();
   await page.goto("/quadratics");
   await say(page, "I have an exam tomorrow");
-  await expect(page.getByTestId("heard")).toBeVisible();
+  await expect(page.getByTestId("understood")).toBeVisible();       // the request has finished
   await page.clock.fastForward(9000);
   await expect(page.getByTestId("heard")).toHaveCount(0);
+});
+
+test("a question is one line, and nothing around it asks to be pressed", async ({ page }) => {
+  await startRevision(page);
+  const title = page.getByRole("heading", { level: 1 });
+  expect((await title.boundingBox())!.height).toBeLessThan(60);
+  await expect(page.locator(".sheet button")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Line 1" })).not.toHaveAttribute("placeholder", /./);
+});
+
+test("tapping the empty space below the question starts typing", async ({ page }) => {
+  await startRevision(page);
+  const line = (await page.getByRole("textbox", { name: "Line 1" }).boundingBox())!;
+  await page.mouse.click(line.x + 80, line.y + 130);
+  await page.keyboard.type("(x-2)(x-3)=0");
+  await expect(page.getByRole("textbox", { name: "Line 1" })).toHaveValue("(x-2)(x-3)=0");
+});
+
+test("opening the graph early says what it costs", async ({ page }) => {
+  await startRevision(page);
+  await say(page, "show the graph");
+  await expect(page.getByTestId("command-says")).toContainText("This question now counts as done with help.");
 });

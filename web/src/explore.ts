@@ -4,7 +4,7 @@ import { ApiError, api } from "./api";
 import type { Stroke } from "./ink";
 import { currentLearner } from "./learner";
 import type { Strategy } from "./orchestrator";
-import { type ExploreState, type Reply, type Scene, add, draw, erase, move, open, predict, readSaved, showing, undo } from "./segment";
+import { type ExploreState, type Reply, type Scene, type Segment, add, draw, erase, move, open, predict, readSaved, showing, undo } from "./segment";
 
 type Exploring = {
   state: ExploreState | null;
@@ -16,6 +16,9 @@ type Exploring = {
 
 const EMPTY: Exploring = { state: null, dragged: null, writing: false, problem: null, blocked: false };
 export const UNIT = "root_nature";      // the only unit with starting points
+
+const sameText = (one: Segment, other: Segment) =>
+  one.explanation.join() === other.explanation.join() && one.question.text === other.question.text;
 
 class ExploreStore {
   now = EMPTY;
@@ -88,7 +91,9 @@ class ExploreStore {
     const { state } = this.now;
     if (!state) return null;
     const reply = await this.request(strategy ?? showing(state).strategy, request, request === null ? null : state.scene);
-    if (reply?.segment && this.now.state) this.keep(add(this.now.state, reply));    // it may have moved since
+    const now = this.now.state;                                 // it may have moved since
+    // When nothing new could be written, the reviewed text comes back. It is not written twice.
+    if (reply?.segment && now && !sameText(reply.segment, showing(now))) this.keep(add(now, reply));
     return reply;
   }
 
