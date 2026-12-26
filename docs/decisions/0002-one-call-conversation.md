@@ -1,6 +1,6 @@
 # ADR-0002: One model call for a spoken conversation
 
-**Status:** Accepted
+**Status:** Accepted. The voice, interruption and what the model sees of the page are changed by [ADR-0003](0003-voice-and-page.md)
 **Date:** 26 December 2026
 **Deciders:** the project owner chose gpt-oss on Groq in place of Llama, one call for each turn, and the pipeline below. The numbers and checks were chosen while building it.
 **Replaces:** in [ADR-0001](0001-live-voice.md), hearing a sentence again with Whisper, and the 0.8 s pause

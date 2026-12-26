@@ -77,7 +77,7 @@ flowchart TD
 | `marker` | Marks one submission. Stores nothing. | Call a model |
 | `composer` | Builds a checked learning segment. Keeps only a cache of checked segments, with no learner data. | Hold keys, mark work, write evidence, or show an unchecked segment |
 
-**Changed on 26 December 2026:** the parts below about push-to-talk, Whisper and asking Llama first are replaced by [ADR-0001](../../decisions/0001-live-voice.md) and [ADR-0002](../../decisions/0002-one-call-conversation.md).
+**Changed on 26 December 2026:** the parts below about push-to-talk, Whisper and asking Llama first are replaced by [ADR-0001](../../decisions/0001-live-voice.md) and [ADR-0002](../../decisions/0002-one-call-conversation.md). [ADR-0003](../../decisions/0003-voice-and-page.md) adds a natural voice, talking over Tattva, and the page as a second input.
 
 **Ollama runs directly on the laptop, not in Docker**, because Docker on a Mac cannot use the graphics chip and the model would be slow. The harness container reaches it at `host.docker.internal:11434`.
 

@@ -703,3 +703,13 @@ Design and reasons: `docs/decisions/0002-one-call-conversation.md`. It replaces 
 - `services/harness/harness/listen.py`: `Conversation` begins the answer in the first pause. `POST /internal/progress` in `learning` tells it what the student can do.
 - `web/src/screen.ts`: what the harness is told about the page, and the last exchanges.
 - Tests: `test_tutor.py`, `test_listen.py`, `test_api.py`, `orchestrator.test.ts`, `voice.spec.ts`.
+
+### Task 29: A natural voice, and the page as a second input
+
+Design and reasons: `docs/decisions/0003-voice-and-page.md`.
+
+- `services/harness/harness/voice.py`: `prepare(text)` and `stream(sentence)`, used by `POST /api/harness/speak` and the live connection.
+- `services/harness/harness/listen.py`: `Conversation.canvas` and `Conversation.pen` keep the newest page beside the words.
+- `services/harness/harness/router.py`: `eyes()` is the model that is shown a drawing.
+- `web/src/voice.ts` plays the voice and tells its echo from the student. `web/src/look.ts` shares the page after the student does something on it.
+- Tests: `test_voice.py`, `test_canvas.py`, `voice.test.ts`, `voice.spec.ts`.

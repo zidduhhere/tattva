@@ -55,7 +55,7 @@ You need [Docker](https://docs.docker.com/get-docker/). To talk freely with Tatt
    cp .env.example .env
    ```
 
-4. Start everything. The first build downloads a speech model.
+4. Start everything. The first build downloads the models for hearing and speaking.
 
    ```bash
    docker compose up -d --build --wait
@@ -92,7 +92,9 @@ Choose **Quadratic equations**. The other five topics are drawings only. The per
 
 **Working.** Type your lines, or write them with the pen. Handwriting is read into typed lines first; check them, then ask again to have them marked.
 
-**Voice.** Tap the black voice button and talk, about the maths or anything else. Tattva answers, or does what you ask. It turns blue, and a mute button slides out to its right. A short pause ends your turn, and Tattva goes on listening after it answers. Tap the voice button again to end the conversation. It also ends after 5 minutes without speech.
+**Voice.** Tap the black voice button and talk, about the maths or anything else. Tattva answers, or does what you ask. It turns blue, and a mute button slides out to its right. A short pause ends your turn, and Tattva goes on listening after it answers. You can talk over it, and it stops. Tap the voice button again to end the conversation. It also ends after 5 minutes without speech.
+
+**Talking about the page.** During a conversation, draw something and ask about it: circle a point and say "what does this mean?". Tattva sees the page only after you draw, rub out, type or move the graph, and a small eye beside the mute button shows when it can. Looking isn't marking; for that, say "check my work".
 
 **Without a microphone.** The main actions of a lesson are also in the **•••** menu. "Type a request" there opens a text box.
 
@@ -140,20 +142,20 @@ flowchart LR
 | Service | Does | Never |
 |---|---|---|
 | `web` | Serves the React app and forwards requests. The only port open on the laptop. | holds a key |
-| `harness` | Turns speech and handwriting into words, and requests into checked actions or something to say. Chooses which model to ask. | marks work or runs an action |
+| `harness` | Turns speech and handwriting into words, and requests into checked actions or something to say, and says it. Chooses which model to ask. | marks work or runs an action |
 | `learning` | Sessions, evidence, estimates of what a student can do, and the choice of the next question | lets anything else set an estimate |
 | `marker` | Checks one piece of working, line by line | calls a model or stores anything |
 | `composer` | Builds new explanations and checks them before they are shown | shows an unchecked one |
 
 ### From a request to an action
 
-1. While the student talks, a small speech model in the harness writes the words. What is on screen and the student's progress are fetched meanwhile.
-2. The first short pause starts the answer. If the student goes on, it is thrown away.
-3. A phrase the harness knows is carried out without a model. Anything else goes to `gpt-oss-120b` on Groq, in one call, which either talks or calls a tool.
+1. While the student talks, a small speech model in the harness writes the words. What is on screen and the student's progress are fetched meanwhile, and anything they do on the page is sent beside the sound.
+2. The first short pause starts the answer. If the student goes on, it is thrown away. After a drawing it waits for the end of the turn, because pictures are few.
+3. A phrase the harness knows is carried out without a model. Anything else goes to `gpt-oss-120b` on Groq, in one call, which either talks or calls a tool. If the student has just drawn something, a model that takes pictures answers instead.
 4. The model may only call the tools in [`tools.json`](services/harness/tools.json), and the harness checks every call. It also checks every sentence, so that Tattva never says an answer is right or gives one away.
-5. The browser speaks the reply or carries out the actions, and can undo most of them.
+5. The harness makes the voice a sentence at a time. The browser plays it, or carries out the actions, and can undo most of them.
 
-The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md) and [ADR-0002](docs/decisions/0002-one-call-conversation.md).
+The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](docs/decisions/0002-one-call-conversation.md) and [ADR-0003](docs/decisions/0003-voice-and-page.md).
 
 ### Models
 
@@ -164,7 +166,8 @@ The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md) and [ADR-0002](
 | Requests without a Groq key | `llama3.1` | laptop |
 | Writing explanations | `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` | Groq |
 | Reading handwriting | `qwen/qwen3.8-27b` | Groq |
-| Tattva's voice | The browser's own | browser |
+| Questions about a drawing | `qwen/qwen3.8-27b` | Groq |
+| Tattva's voice | Pocket TTS, or the browser's own if that fails | harness container |
 
 ### Rules the code keeps
 
@@ -178,12 +181,14 @@ The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md) and [ADR-0002](
 
 ## Settings
 
-`GROQ_API_KEY` and `READ_MODEL` are read from `.env`. The other settings have defaults in the code; to change one, add it under `environment:` for that service in [`compose.yaml`](compose.yaml).
+`GROQ_API_KEY`, `READ_MODEL` and `VOICE` are read from `.env`. The other settings have defaults in the code; to change one, add it under `environment:` for that service in [`compose.yaml`](compose.yaml).
 
 | Setting | Service | Default | Does |
 |---|---|---|---|
 | `GROQ_API_KEY` | harness | empty | Turns on the cloud models |
 | `READ_MODEL` | harness | `qwen/qwen3.8-27b` | Reads handwriting. A preview model, so it may change. |
+| `VOICE` | harness | `p225` | Who Tattva sounds like: `p225`, `p248`, `p251` or `p294` |
+| `CLOUD_EYES_MODEL`, `CLOUD_EYES_TIMEOUT_S` | harness | `qwen/qwen3.8-27b`, 5 | Answers questions about a drawing |
 | `LOCAL_MODEL` | harness | `llama3.1` | The Ollama model |
 | `OLLAMA_URL` | harness | `http://host.docker.internal:11434` | Where Ollama runs |
 | `ROUTER_ORDER` | harness | `cloud_large,cloud_small` with a Groq key, `local` without | Who answers, in order |
@@ -198,6 +203,7 @@ The reasons are in [ADR-0001](docs/decisions/0001-live-voice.md) and [ADR-0002](
 
 - The app is reachable only from the laptop it runs on. It has no accounts or sign-in, so don't put it on the internet as it is.
 - Sound is held in memory while a sentence is understood, and never saved.
+- During a voice conversation, the page is shared with the harness only after the student does something on it. A picture goes to Groq only when they have drawn something and then asked a question that needs a model. Typed working goes as text. Neither is saved by Tattva.
 - With a Groq key, unfamiliar sentences, pictures of handwriting, unfamiliar requests and questions asked while exploring can be sent to Groq. Without a key, nothing is.
 - Lessons are saved in a Docker volume on the laptop.
 - The Groq key goes only to the harness. `.env` is ignored by git.
@@ -270,7 +276,8 @@ All paths go through `http://127.0.0.1:8080`.
 | `GET /api/learning/units/{unit}` | The explanation of one skill |
 | `GET /api/learning/learners/{id}/parent-card` | The summary for a parent |
 | `POST /api/learning/demo/reset` | Load Arjun's sample lesson |
-| `WS /api/harness/listen` | Live voice: 16 kHz, 16-bit mono sound in, words and answers out |
+| `WS /api/harness/listen` | Live voice: 16 kHz, 16-bit mono sound and changes to the page in, words and answers out |
+| `POST /api/harness/speak` | One sentence as sound: 24 kHz, 16-bit mono |
 | `POST /api/harness/plan` | Turn a request into checked actions, or something to say |
 | `POST /api/harness/read` | Read a picture of handwriting |
 | `POST /api/composer/page` | The opening words of the topic page |
@@ -293,6 +300,9 @@ Units and activities live in [knowledge_base](https://github.com/zidduhhere/know
 | Tattva says it can't chat just now | Groq's free limit is used up: 10 requests a minute and 100 a day for each of two models. Commands still work. `docker compose logs harness` shows each call. |
 | Tattva can't talk, only obey | It needs a Groq key in `.env`. Then run `docker compose up -d`. |
 | Without a key, unusual requests aren't understood | Check that `ollama list` shows `llama3.1` and that Ollama is running |
+| Tattva says it can't see a drawing | Groq's free plan allows about two pictures a minute. Wait a moment, or say what it shows. |
+| Tattva sounds like a computer | The natural voice failed, so the browser's own is used. See `docker compose logs harness`. |
+| Tattva stops as if interrupted | It is hearing itself. Use headphones, or turn the sound down. |
 | Handwriting can't be read | It needs a Groq key, and free accounts allow only a few pages a minute |
 | Port 8080 is taken | In `compose.yaml`, change `127.0.0.1:8080:8080` to another first port, such as `127.0.0.1:8090:8080` |
 | "Exploring needs newer teaching content" | It needs the starting points on the `starting-points` branch of `knowledge_base`, which may not be published yet. `docker compose logs composer` names what is missing. |
@@ -300,7 +310,7 @@ Units and activities live in [knowledge_base](https://github.com/zidduhhere/know
 ## Limits
 
 - One topic, quadratics that can be factorised, and one new-explanation concept, the nature of roots.
-- The student can't talk over Tattva, because it would hear its own voice.
+- Talking over Tattva has not been tested with loudspeakers in a room. Headphones are safest.
 - The voice has been tested with a generated voice, and handwriting with typeset samples. Neither has been tried with real students.
 - What Tattva says in conversation is based on reviewed notes, but the wording is the model's own.
 - Only Chrome has been tested.
@@ -317,7 +327,7 @@ Units and activities live in [knowledge_base](https://github.com/zidduhhere/know
 | [Prototype design](docs/superpowers/specs/2026-12-26-tattva-quadratics-prototype-design.md) | What this prototype includes, and why |
 | [Canvas design](docs/superpowers/specs/2026-12-26-tattva-canvas-design.md) | The blank page, ink and drawn graph |
 | [Plan](docs/superpowers/plans/2026-12-26-tattva-quadratics-prototype.md) | The build, task by task |
-| [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](docs/decisions/0002-one-call-conversation.md) | Why the voice and the conversation work the way they do |
+| [ADR-0001](docs/decisions/0001-live-voice.md), [ADR-0002](docs/decisions/0002-one-call-conversation.md), [ADR-0003](docs/decisions/0003-voice-and-page.md) | Why the voice, the conversation and the shared page work the way they do |
 | [Router check](docs/router-check.md) | How well the models understand requests |
 | [Change log](docs/Tattva-Prototype-CHANGELOG.md) | How the design and plan changed |
 
@@ -326,6 +336,7 @@ The prototype builds part of the specification. Where they differ, the prototype
 ## Credits and licence
 
 - Live speech: [Kroko ASR](https://huggingface.co/Banafo/Kroko-ASR) community model for English, CC-BY-SA, run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+- Tattva's voice: [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) by Kyutai, CC-BY-4.0, speaking like recordings from the [VCTK corpus](https://datashare.ed.ac.uk/handle/10283/3443), CC-BY-4.0
 - Finding speech in sound: [Silero VAD](https://github.com/snakers4/silero-vad)
 - Ink: [perfect-freehand](https://github.com/steveruizok/perfect-freehand). Maths: [KaTeX](https://katex.org).
 - Fonts: Kalam, Hanken Grotesk and Lexend
