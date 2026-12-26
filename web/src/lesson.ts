@@ -76,8 +76,17 @@ class LessonStore {
 
   start = (body: Start) => this.call(async () => { await this.flush(); return api.start(body); });
 
-  /** The next step of the journey through the topic, or the one left unfinished. */
-  carryOn = (learner: string) => this.call(async () => { await this.flush(); return api.carryOn(learner); });
+  /** The next step of the journey through the topic, or the one left unfinished. True if it goes back over a skill. */
+  carryOn = async (learner: string) => {
+    let again = false;
+    await this.call(async () => {
+      await this.flush();
+      const view = await api.carryOn(learner);
+      again = view.again;
+      return view;
+    });
+    return again;
+  };
 
   /** Opening a paused lesson carries on with it. */
   open = (id: string) => this.call(async () => {

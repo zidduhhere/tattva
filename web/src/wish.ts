@@ -41,17 +41,17 @@ class WishStore {
   /** Have Tattva ask for what is missing. Returns nothing if the student has moved on. */
   async ask(): Promise<string> {
     const mine = ++this.newest;
-    return this.reply(mine, { unfinished: null, next: null });
+    return this.reply(mine, { unfinished: null, next: null, again: false });
   }
 
   /** Greet a student who has been here before, with where they left off. */
-  async welcome(next: string | null): Promise<string> {
+  async welcome(next: string | null, again: boolean): Promise<string> {
     const mine = ++this.newest;
     const open = (await api.lessons(currentLearner())).find(({ status }) => status !== "ended");
-    return this.reply(mine, { unfinished: open ? { unit: open.unit, when: when(open.updated_at) } : null, next });
+    return this.reply(mine, { unfinished: open ? { unit: open.unit, when: when(open.updated_at) } : null, next, again });
   }
 
-  private async reply(mine: number, place: { unfinished: { unit: string; when: string } | null; next: string | null }) {
+  private async reply(mine: number, place: { unfinished: { unit: string; when: string } | null; next: string | null; again: boolean }) {
     const { says } = await api.page({ ...this.now.wish, ...place });
     if (mine !== this.newest) return "";
     this.set({ says, problem: null });

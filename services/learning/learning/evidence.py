@@ -22,6 +22,7 @@ class Observation:
     activity_id: str
     attempt_id: str
     at: datetime
+    session_id: str = ""
 
 
 def estimate(observations: Iterable[Observation]) -> State:
@@ -40,6 +41,17 @@ def estimate(observations: Iterable[Observation]) -> State:
     if successes or any(o.corrected for o in history):
         return "ASSISTED"
     return "UNKNOWN"
+
+
+def shown_families(observations: Iterable[Observation]) -> set[str]:
+    """Kinds of question the student got right alone, with no later error in the same kind."""
+    shown: set[str] = set()
+    for o in sorted(observations, key=lambda o: o.at):
+        if o.outcome == "error":
+            shown.discard(o.family)
+        elif o.outcome == "success" and not o.assisted and not o.repeat:
+            shown.add(o.family)
+    return shown
 
 
 def _unaided_progress(o: Observation) -> bool:

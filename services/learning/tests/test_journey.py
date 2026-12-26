@@ -31,7 +31,7 @@ def test_the_order_comes_from_the_paths_in_the_map():
 
 
 def test_a_new_student_starts_at_the_first_skill(student):
-    assert journey(student) == {"new": True, "next": "standard_form"}
+    assert journey(student) == {"new": True, "next": "standard_form", "again": False}
     assert carry_on(student).status_code == 200
     assert (student.view["goal"], student.view["unit"], student.view["remaining_s"]) == ("learn", "standard_form", None)
     assert journey(student)["new"] is False
@@ -54,7 +54,7 @@ def test_the_second_question_is_on_their_own_and_finishes_the_skill(student):
     student.session("next")
     assert (student.view["phase"], student.view["outcome"]) == ("done", "achieved")
     assert student.states()["standard_form"] == "EMERGING"
-    assert journey(student) == {"new": False, "next": "factor_pairs"}
+    assert journey(student) == {"new": False, "next": "factor_pairs", "again": False}
     carry_on(student)
     assert student.view["unit"] == "factor_pairs"
 
@@ -81,7 +81,7 @@ def test_an_unfinished_step_is_carried_on_not_started_again(student):
 
 def test_revising_something_else_does_not_move_the_journey(student):
     student.start()
-    assert journey(student) == {"new": False, "next": "standard_form"}
+    assert journey(student) == {"new": False, "next": "standard_form", "again": False}
 
 
 def test_the_journey_ends_after_the_last_skill(student):
@@ -89,7 +89,7 @@ def test_the_journey_ends_after_the_last_skill(student):
     for unit in ORDER:
         student.start(unit=unit)
         store.update("session", student.view["session_id"], goal="learn", status="ended", outcome="achieved")
-    assert journey(student) == {"new": False, "next": None}
+    assert journey(student) == {"new": False, "next": None, "again": False}
     reply = carry_on(student)
     assert (reply.status_code, reply.json()["detail"]) == (409, "You've been through every skill in this topic.")
 
@@ -103,3 +103,86 @@ def test_only_fictional_learners(http, learner):
 def test_the_browser_cannot_start_a_learning_step_directly(http):
     body = {"learner_id": "guest", "goal": "learn", "unit": "root_solving"}
     assert http.post("/api/learning/sessions", json=body).status_code == 422
+
+
+def finish(student):
+    """Teach and check the skill the student is on, all right."""
+    carry_on(student)
+    solve(student)
+    student.session("next")
+    solve(student)
+    student.session("next")
+    assert student.view["outcome"] == "achieved"
+
+
+def solve(student, wrong=False):
+    """Answer any question about standard form or factor pairs."""
+    activity = student.http.app.state.content.activities[student.view["activity"]["id"]]
+    numbers = [n + 1 if wrong else n for n in activity["answer"]]
+    assert student.submit(content={"numbers": numbers}).status_code == 200
+
+
+def slip(student, unit, clock):
+    """Get a question wrong while revising, then leave."""
+    clock.skip(minutes=5)
+    student.start(unit=unit)
+    solve(student, wrong=True)
+    student.session("end")
+
+
+def test_a_shaken_skill_the_next_one_needs_is_gone_over_first(student, clock):
+    finish(student)
+    slip(student, "standard_form", clock)
+    assert student.states()["standard_form"] == "REVIEW_REQUIRED"
+    assert journey(student) == {"new": False, "next": "standard_form", "again": True}
+    carry_on(student)
+    assert (student.view["unit"], student.view["goal"], student.view["again"]) == ("standard_form", "learn", True)
+
+
+def test_going_over_it_leads_back_to_the_next_skill(student, clock):
+    finish(student)
+    slip(student, "standard_form", clock)
+    clock.skip(minutes=5)
+    finish(student)
+    assert journey(student) == {"new": False, "next": "factor_pairs", "again": False}
+
+
+def test_it_is_gone_over_once_for_each_slip_even_if_it_needed_a_correction(student, clock):
+    """Otherwise a student who keeps needing one correction could never move on."""
+    finish(student)
+    slip(student, "standard_form", clock)
+    clock.skip(minutes=5)
+    carry_on(student)
+    for _ in range(2):
+        solve(student, wrong=True)
+        solve(student)
+        clock.skip(seconds=30)
+        student.session("next")
+    assert (student.view["outcome"], student.states()["standard_form"]) == ("achieved", "REVIEW_REQUIRED")
+    assert journey(student)["next"] == "factor_pairs"
+    slip(student, "standard_form", clock)
+    assert journey(student) == {"new": False, "next": "standard_form", "again": True}
+
+
+def test_a_shaken_skill_the_next_one_does_not_need_can_wait(student, clock):
+    """factor_pairs is not needed for the discriminant, so it is left until the end."""
+    store = student.http.app.state.sessions.store
+    finish(student)
+    finish(student)
+    for unit in ORDER[2:5]:
+        student.start(unit=unit)
+        store.update("session", student.view["session_id"], goal="learn", status="ended", outcome="achieved")
+    slip(student, "factor_pairs", clock)
+    assert student.states()["factor_pairs"] == "REVIEW_REQUIRED"
+    assert journey(student) == {"new": False, "next": "discriminant_value", "again": False}
+    for unit in ORDER[5:]:
+        student.start(unit=unit)
+        store.update("session", student.view["session_id"], goal="learn", status="ended", outcome="achieved")
+    assert journey(student) == {"new": False, "next": "factor_pairs", "again": True}
+
+
+def test_what_a_skill_needs_comes_from_the_essential_links():
+    needs = load_content().needs
+    assert needs("factor_pairs") == {"standard_form"}
+    assert needs("root_solving") == {"standard_form", "factor_pairs", "factor_equivalence", "zero_product"}
+    assert needs("graph_roots") == {"standard_form", "discriminant_value", "root_nature"}      # root_solving only helps

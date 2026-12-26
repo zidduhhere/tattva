@@ -57,8 +57,9 @@ const unfinished = (lessons: LessonSummary[]) => lessons.filter((l) => l.status 
 /** On through the topic: the next skill, or the same one again if it didn't go well. */
 async function nextStep() {
   const before = lesson.state.view?.unit;
+  let again;
   try {
-    await lesson.carryOn(currentLearner());
+    again = await lesson.carryOn(currentLearner());
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) return { says: error.message };
     throw error;
@@ -66,7 +67,7 @@ async function nextStep() {
   const { session_id, unit } = lesson.state.view!;
   goTo(`/session/${session_id}`);
   const name = unitName(unit).toLowerCase();
-  return { says: unit === before ? `Let's go over ${name} again.` : `Next: ${name}.`, gives: equation() };
+  return { says: unit === before ? `Let's go over ${name} again.` : again ? `Let's go over ${name} once more.` : `Next: ${name}.`, gives: equation() };
 }
 
 export const handlers: Handlers = {

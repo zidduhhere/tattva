@@ -1,5 +1,6 @@
 """Decide what the student does next. Rules only; ties go to the lowest question ID."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -58,9 +59,12 @@ class End:
 
 def choose_activity(
     content: Content, unit: str, seen: dict[str, datetime], used: set[str], remaining_s: int | None,
-    only: list[str] | None = None,
+    only: list[str] | None = None, shown: Collection[str] = (), again: str | None = None,
 ) -> Choice | NoChoice:
-    """`seen` holds questions from every session, `used` those from this one."""
+    """`seen` holds questions from every session, `used` those from this one.
+
+    Two kinds of question must be answered alone before a skill counts as demonstrated. So, among questions that fit,
+    prefer the kind asked for with `again`, or else one the student has not `shown` yet."""
     unused = [a for a in content.activities.values()
               if a["unit"] == unit and a["id"] not in used and (only is None or a["id"] in only)]
     unseen = [a for a in unused if a["id"] not in seen]
@@ -70,11 +74,16 @@ def choose_activity(
     fitting = [a for a in pool if remaining_s is None or a["duration_s"] + RECAP_S <= remaining_s]
     if not fitting:
         return NoChoice("no_time")
+    fitting = [a for a in fitting if family(a) == again] or [a for a in fitting if family(a) not in shown] or fitting
     if unseen:
         best = min(fitting, key=lambda a: (a["duration_s"], a["id"]))
     else:
         best = min(fitting, key=lambda a: (seen[a["id"]], a["id"]))
     return Choice(best["id"], repeat=not unseen)
+
+
+def family(activity: dict) -> str:
+    return f"{activity['unit']}/{activity['family']}"
 
 
 def next_step(
@@ -84,6 +93,7 @@ def next_step(
     seen: dict[str, datetime],
     remaining_s: int | None,
     content: Content,
+    shown: Collection[str] = (),
 ) -> Start | End:
     target = [a for a in attempts if a.role in ("main", "check")]
     if _goal_is_met(goal, target):
@@ -95,11 +105,13 @@ def next_step(
     if target and not target[-1].succeeded and not any(a.role == "support" for a in attempts):
         support = SUPPORT_UNIT.get(target[-1].error)
         if support and support != unit:
-            choice = choose_activity(content, support, seen, used, remaining_s)
+            choice = choose_activity(content, support, seen, used, remaining_s, shown=shown)
             if isinstance(choice, Choice):
                 return Start(choice.activity_id, "support", choice.repeat)
 
-    choice = choose_activity(content, unit, seen, used, remaining_s)
+    # What needed help or a correction is asked again; what was shown alone is followed by the other kind.
+    last = family(content.activities[target[-1].activity_id]) if target else None
+    choice = choose_activity(content, unit, seen, used, remaining_s, shown=shown, again=None if last in shown else last)
     if isinstance(choice, NoChoice):
         return End("partial" if attempts else "unmet", choice.reason)
     return Start(choice.activity_id, "check" if target else "main", choice.repeat)

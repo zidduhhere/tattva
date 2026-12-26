@@ -112,8 +112,8 @@ export type SegmentAsk = {
 export const api = {
   start: (body: Start) => post<SessionView>("/sessions", body),
   /** Where the student is in the topic, in the order of the knowledge map. */
-  journey: (learner: string) => get<{ new: boolean; next: string | null }>(`/journey?learner_id=${encodeURIComponent(learner)}`),
-  carryOn: (learner_id: string) => post<SessionView>("/journey", { learner_id }),
+  journey: (learner: string) => get<{ new: boolean; next: string | null; again: boolean }>(`/journey?learner_id=${encodeURIComponent(learner)}`),
+  carryOn: (learner_id: string) => post<SessionView & { again: boolean }>("/journey", { learner_id }),
   lessons: (learner: string) => get<LessonSummary[]>(`/sessions?learner_id=${encodeURIComponent(learner)}`),
   session: (id: string) => get<SessionView>(`/sessions/${id}`),
   act: (id: string, action: "pause" | "resume" | "next" | "end" | "confirm-resolved") =>
@@ -128,7 +128,7 @@ export const api = {
   unit: (id: string) => get<UnitPage>(`/units/${id}`),
   read,
   plan: (text: string, context: PlanContext) => request<PlanReply>("POST", "/api/harness/plan", { text, context }),
-  page: (body: Wish & { unfinished: { unit: string; when: string } | null; next: string | null }) => request<{ says: string }>("POST", "/api/composer/page", body),
+  page: (body: Wish & { unfinished: { unit: string; when: string } | null; next: string | null; again: boolean }) => request<{ says: string }>("POST", "/api/composer/page", body),
   setTime: (id: string, remaining_s: number | null) => post<SessionView>(`/sessions/${id}/time`, { remaining_s }),
   segment: (body: SegmentAsk, signal: AbortSignal) => request<Reply>("POST", "/api/composer/segments", body, signal),
   graphOpened: (attempt: string) => post<void>(`/attempts/${attempt}/graph-opened`),

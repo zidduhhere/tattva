@@ -19,6 +19,8 @@ def says(**wish):
     ({"unfinished": {"unit": "root_nature", "when": "today"}},
      "Welcome back. You were in the middle of nature of roots earlier today. Shall we carry on?"),
     ({"next": "factor_pairs"}, "Welcome back. Next is factor pairs. Shall we carry on?"),
+    ({"next": "standard_form", "again": True},
+     "Welcome back. Let's go over standard form once more. Shall we carry on?"),
     ({}, "What would you like to do? Tell me about an exam, how long you have, or something that puzzles you."),
     ({"exam": "tomorrow", "minutes": 20},
      "Your exam is tomorrow, and you have 20 minutes. Shall we practise solving by factorising, or graphs and roots?"),

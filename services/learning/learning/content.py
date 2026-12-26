@@ -17,6 +17,7 @@ class Content:
     activities: dict[str, dict]
     families: dict[tuple[str, str], dict]
     paths: dict[str, list[str]]
+    links: list[dict]
     placeholders: list[dict]
 
     def predict_first(self, unit: str) -> bool:
@@ -30,6 +31,17 @@ class Content:
     def journey(self) -> list[str]:
         """Every skill once, in the order the map's paths teach them."""
         return list(dict.fromkeys(unit for path in self.paths.values() for unit in path))
+
+    def needs(self, unit: str) -> set[str]:
+        """Every skill this one rests on, by the map's essential links. A link is never evidence; it only sets an order."""
+        found, waiting = set(), [unit]
+        while waiting:
+            to = waiting.pop()
+            direct = {short_name(link["from"]) for link in self.links
+                      if link["type"] == "essential" and short_name(link["to"]) == to}
+            waiting += (direct & self.units.keys()) - found
+            found |= direct & self.units.keys()
+        return found
 
     def hints(self, activity_id: str) -> list[str]:
         """H1 to H5: three for the family of questions, then two for this one."""
@@ -74,6 +86,7 @@ def load_content(folder: Path | None = None) -> Content:
         activities=activities,
         families=families,
         paths=topic["paths"],
+        links=topic["links"],
         placeholders=[
             {"id": short_name(concept["id"]), "summary": concept["summary"]}
             for concept in topic["concepts"] if concept["status"] == "placeholder"

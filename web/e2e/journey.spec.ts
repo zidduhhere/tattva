@@ -50,6 +50,25 @@ test("the journey goes on to the next skill when a question is solved alone", as
   await expect(page.getByRole("region", { name: "Explanation" })).toContainText("Factor pairs");
 });
 
+test("a skill that slips later is gone over before the next one, and the welcome says so", async ({ page, guest }) => {
+  const api = (path: string, data?: object) => page.request.post(`/api/learning${path}`, { data }).then((reply) => reply.json());
+  const answer = async (view: { attempt: { id: string; revision: number } }, numbers: number[]) =>
+    (await api(`/attempts/${view.attempt.id}/submissions`, { submission_id: crypto.randomUUID(), expected_revision: view.attempt.revision, content: { numbers } })).session;
+  const first = await api("/journey", { learner_id: guest });
+  await answer(first, [1, -7, 10]);
+  await answer(await api(`/sessions/${first.session_id}/next`), [1, 3, -18]);
+  await api(`/sessions/${first.session_id}/next`);
+  const revising = await api("/sessions", { learner_id: guest, goal: "quick_revision", budget_s: null, unit: "standard_form" });
+  await answer(revising, [9, 9, 9]);
+  await api(`/sessions/${revising.session_id}/end`);
+
+  await page.goto("/quadratics");
+  await expect(says(page)).toHaveText("Welcome back. Let's go over standard form once more. Shall we carry on?");
+  await say(page, "yes");
+  await expect(says(page)).toHaveText("Let's go over standard form once more.");
+  await expect(page.getByRole("region", { name: "Explanation" })).toContainText("Standard form");
+});
+
 test("a student who left off is asked aloud, on an empty page, and yes carries on", async ({ page }) => {
   await listen(page);
   await startRevision(page);

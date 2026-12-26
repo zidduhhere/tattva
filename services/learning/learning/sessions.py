@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from .content import Content, public_activity, short_name
 from .controller import AttemptSummary, Choice, End, Start, choose_activity, next_step
-from .evidence import Observation, State, estimate
+from .evidence import Observation, State, estimate, shown_families
 from .marking import BadContent, MarkerDown
 from .parent import parent_card
 from .store import Store
@@ -58,21 +58,35 @@ class Sessions:
         return self.view(session_id)
 
     def journey(self, learner_id: str) -> dict:
-        """Where the student is in the topic. A skill is behind them once they finished it here, or showed it elsewhere."""
+        """Where the student is in the topic. A skill is behind them once they finished it here, or showed it elsewhere.
+
+        A skill that has since gone wrong is gone over `again` before one that rests on it. Others wait until the end."""
         lessons = self.lessons(learner_id)
         states = self.states(learner_id)
         done = {s["unit"] for s in lessons if s["goal"] == "learn" and s["outcome"] == "achieved"}
         left = [unit for unit in self.content.journey() if unit not in done and states[unit] != "DEMONSTRATED"]
-        return {"new": not lessons, "next": left[0] if left else None}
+        ahead = left[0] if left else None
+        for unit in self.content.journey():
+            if unit in done and states[unit] == "REVIEW_REQUIRED" and (ahead is None or unit in self.content.needs(ahead)):
+                if self._slipped_since_taught(learner_id, unit):
+                    return {"new": False, "next": unit, "again": True}
+        return {"new": not lessons, "next": ahead, "again": False}
+
+    def _slipped_since_taught(self, learner_id: str, unit: str) -> bool:
+        """Each slip is gone over once. Errors made while going over it don't count, or a student could never move on."""
+        taught = self.store.all("SELECT id, created_at FROM session WHERE learner_id = ? AND unit = ? AND goal = 'learn' "
+                                "AND outcome = 'achieved' ORDER BY created_at, rowid", learner_id, unit)[-1]
+        return any(o.skill == unit and o.outcome == "error" and o.session_id != taught["id"]
+                   and o.at > datetime.fromisoformat(taught["created_at"]) for o in self.observations(learner_id))
 
     def carry_on(self, learner_id: str) -> dict:
         for lesson in self.lessons(learner_id):
             if lesson["goal"] == "learn" and lesson["status"] != "ended":
-                return self.resume(lesson["session_id"])
-        unit = self.journey(learner_id)["next"]
-        if unit is None:
+                return {**self.resume(lesson["session_id"]), "again": False}
+        step = self.journey(learner_id)
+        if step["next"] is None:
             raise NotNow("You've been through every skill in this topic.")
-        return self.start(learner_id, "learn", unit, None)
+        return {**self.start(learner_id, "learn", step["next"], None), "again": step["again"]}
 
     def next(self, session_id: str) -> dict:
         session = self._current(session_id)
@@ -99,7 +113,7 @@ class Sessions:
     def _advance(self, session: dict) -> None:
         attempts = self._attempts(session["id"])
         step = next_step(session["goal"], session["unit"], [_summary(a) for a in attempts],
-                         self._seen(session), self._remaining(session), self.content)
+                         self._seen(session), self._remaining(session), self.content, self._shown(session))
         if isinstance(step, End):
             self._close(session, step.outcome, step.reason)
         else:
@@ -108,12 +122,16 @@ class Sessions:
     def _practise(self, session: dict) -> None:
         attempts = self._attempts(session["id"])
         used = {a["activity"]["id"] for a in attempts}
-        choice = choose_activity(self.content, session["unit"], self._seen(session), used, self._remaining(session))
+        choice = choose_activity(self.content, session["unit"], self._seen(session), used, self._remaining(session),
+                                 shown=self._shown(session))
         if not isinstance(choice, Choice):
             raise NotNow({"no_time": "Your time for this lesson is used up.",
                           "no_more_questions": "There are no more questions on this skill."}[choice.reason])
         self.store.update("session", session["id"], status="active", last_tick=self._now())
         self._begin(session, len(attempts), Start(choice.activity_id, "practice", choice.repeat))
+
+    def _shown(self, session: dict) -> set[str]:
+        return shown_families(self.observations(session["learner_id"]))
 
     def _begin(self, session: dict, position: int, step: Start) -> None:
         """Keep a copy of the question, so later edits cannot change how it is marked."""
@@ -361,7 +379,8 @@ class Sessions:
                         assisted=bool(attempt["assisted"]), corrected=corrected,
                         correction_assisted=bool(attempt["correction_assisted"]), repeat=bool(attempt["repeat"]),
                         family=f"{activity['unit']}/{activity['family']}", activity_id=activity["id"],
-                        attempt_id=attempt["id"], at=datetime.fromisoformat(attempt["revisions"][0]["received_at"])))
+                        attempt_id=attempt["id"], at=datetime.fromisoformat(attempt["revisions"][0]["received_at"]),
+                        session_id=session["id"]))
         return found
 
     # ---- reading and timing ----

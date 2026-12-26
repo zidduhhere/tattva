@@ -87,6 +87,14 @@ test("carrying on with nothing unfinished takes the next step of the journey, un
   expect(next).toHaveBeenCalledTimes(1);
 });
 
+test("going back to a skill that has slipped says so", async () => {
+  vi.spyOn(api, "lessons").mockResolvedValue([lessonFrom(1, { status: "ended" })]);
+  vi.spyOn(api, "carryOn").mockResolvedValue({ ...VIEW, session_id: "s2", unit: "standard_form", again: true });
+  expect(await handlers.resume_session({ when: "latest" })).toMatchObject({ says: "Let's go over standard form once more." });
+  vi.spyOn(api, "carryOn").mockResolvedValue({ ...VIEW, session_id: "s3", unit: "factor_pairs", again: false });
+  expect(await handlers.resume_session({ when: "latest" })).toMatchObject({ says: "Next: factor pairs." });
+});
+
 test("undo never touches the student's work", async () => {
   lesson.save({ draft: ["x=2"] });
   await handlers.show_graph({ source: null, position: "beside" });

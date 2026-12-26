@@ -271,7 +271,9 @@ It never claims an invisible step. For `x^2 = 4x` then `x = 4`, it says 0 is mis
 | Quick revision | The last skill in the path: `root_solving` for factorisation, `graph_roots` for the discriminant | A question and a follow-up check are done, or time runs out |
 | Doubt resolution | The unit the student names: explanation, worked example, then a question | They get a question right, or say it is resolved (recorded as unverified) |
 
-**Choosing an activity:** from the needed unit, take unseen questions that fit the remaining time minus 60 seconds for the recap. Choose the shortest, then the lowest ID. If a correction also fails, offer one support question, then return:
+**The journey** teaches each skill once, in the order of the map's paths. If a finished skill has since become REVIEW_REQUIRED and the next skill rests on it through essential links, it is gone over first, once for each slip. Other slips wait until the end of the topic.
+
+**Choosing an activity:** from the needed unit, take unseen questions that fit the remaining time minus 60 seconds for the recap. Among those, ask the same kind of question again if the last one needed help or a correction; otherwise prefer a kind the student has not yet got right alone. Choose the shortest, then the lowest ID. If a correction also fails, offer one support question, then return:
 
 | First error | Support unit |
 |---|---|

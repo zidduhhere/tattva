@@ -12,14 +12,14 @@ export async function arrive() {
   if (!wish.empty) return;                  // they said what they want on the way here, and have been answered
   const learner = currentLearner();
   try {
-    const { new: first, next } = await api.journey(learner);
+    const { new: first, next, again } = await api.journey(learner);
     if (location.pathname !== HERE || !wish.empty) return;
     if (first) {
       await lesson.carryOn(learner);
       if (location.pathname === HERE) goTo(`/session/${lesson.state.view!.session_id}`, true);
       return;
     }
-    const says = await wish.welcome(next);
+    const says = await wish.welcome(next, again);
     if (says && location.pathname === HERE && canSpeak()) speak(says);
   } catch (error) {
     wish.fail((error as Error).message);

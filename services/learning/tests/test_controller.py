@@ -9,8 +9,8 @@ CONTENT = load_content()
 LONG_AGO = datetime(2026, 12, 1)
 
 
-def step(attempts=(), goal="quick_revision", unit="root_solving", seen=None, remaining_s=None):
-    return next_step(goal, unit, list(attempts), seen or {}, remaining_s, CONTENT)
+def step(attempts=(), goal="quick_revision", unit="root_solving", seen=None, remaining_s=None, shown=()):
+    return next_step(goal, unit, list(attempts), seen or {}, remaining_s, CONTENT, set(shown))
 
 
 def did(activity_id, role, outcome, error=None):
@@ -84,3 +84,37 @@ def test_when_all_are_seen_the_oldest_is_repeated():
 def test_a_question_is_never_repeated_within_a_session():
     used = [did(f"root_solving_0{n}", "main", "failed") for n in range(1, 6)]
     assert step(used) == End("partial", "no_more_questions")
+
+
+def kind(start):
+    activity = CONTENT.activities[start.activity_id]
+    return f"{activity['unit']}/{activity['family']}"
+
+
+@pytest.mark.parametrize("unit", list(CONTENT.units))
+def test_a_kind_shown_alone_is_followed_by_the_other_kind(unit):
+    first = step(unit=unit)
+    second = step([did(first.activity_id, "main", "correct")], unit=unit, shown={kind(first)})
+    assert second.role == "check" and kind(second) != kind(first)
+
+
+@pytest.mark.parametrize("unit", list(CONTENT.units))
+@pytest.mark.parametrize("outcome", ["correct", "corrected"])       # correct, but with help
+def test_a_kind_not_yet_shown_alone_is_asked_again(unit, outcome):
+    first = step(unit=unit)
+    second = step([did(first.activity_id, "main", outcome)], unit=unit)
+    assert second.activity_id != first.activity_id and kind(second) == kind(first)
+
+
+def test_a_new_lesson_starts_with_the_kind_not_yet_shown():
+    assert step(shown={"root_solving/two_roots"}) == Start("root_solving_04", "main", repeat=False)
+    assert step(shown={"root_solving/two_roots", "root_solving/hidden_case"}).activity_id == "root_solving_01"
+
+
+def test_time_and_new_questions_matter_more_than_the_kind():
+    slow = max(a["duration_s"] for a in CONTENT.activities.values() if a["id"] in ("root_solving_04", "root_solving_05"))
+    quick = CONTENT.activities["root_solving_01"]["duration_s"]
+    if quick < slow:
+        assert step(shown={"root_solving/two_roots"}, remaining_s=quick + 60).activity_id == "root_solving_01"
+    seen = {"root_solving_04": LONG_AGO, "root_solving_05": LONG_AGO}
+    assert not step(shown={"root_solving/two_roots"}, seen=seen).repeat

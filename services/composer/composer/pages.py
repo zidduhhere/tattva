@@ -23,6 +23,7 @@ class Wish(Closed):
     exam: Literal["today", "tomorrow", "this_week", "later"] | None
     unfinished: Unfinished | None
     next: str | None = Field(max_length=60)
+    again: bool = False         # `next` was finished before, and has gone wrong since
 
 
 class PageText(Closed):
@@ -42,6 +43,8 @@ def _says(wish: Wish) -> str:
     if wish.unfinished:
         when = "earlier today" if wish.unfinished.when == "today" else wish.unfinished.when
         return f"Welcome back. You were in the middle of {_name(wish.unfinished.unit)} {when}. Shall we carry on?"
+    if wish.next and wish.again:
+        return f"Welcome back. Let's go over {_name(wish.next)} once more. Shall we carry on?"
     if wish.next:
         return f"Welcome back. Next is {_name(wish.next)}. Shall we carry on?"
     return "What would you like to do? Tell me about an exam, how long you have, or something that puzzles you."
