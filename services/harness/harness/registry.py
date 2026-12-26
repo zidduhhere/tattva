@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 MAX_ACTIONS = 6
+MOST_LINES, LONGEST_LINE = 8, 120
 OUTCOMES = ("plan", "unsupported", "unsure")
 _REFERENCE = re.compile(r"\$(\w+)\.(\w+)")
 
@@ -20,7 +21,7 @@ _REFERENCE = re.compile(r"\$(\w+)\.(\w+)")
 class Arg:
     says: str
     choices: tuple[str, ...] = ()     # allowed words
-    kind: str = "string"              # string, integer, unit, text or reference
+    kind: str = "string"              # string, integer, unit, text, lines, reference or ours (true or false, decided here)
     optional: bool = False            # null when the student did not say
     refers_to: str = ""               # for a reference: what the earlier action must give
 
@@ -31,7 +32,9 @@ class Tool:
     args: dict[str, Arg]
     gives: str = ""                   # what a later action can refer to
     opens_lesson: bool = False
-    phrase_only: bool = False         # never offered to a model, and refused if one asks for it
+    asked: str = ""                   # a model may use it only when the student's own words have this in them
+    quiet: bool = False               # tells the student nothing by itself, so the model always goes on
+    here: bool = False                # answered by the harness itself: it only looks something up
 
 
 _NUMBER = ("a", "b", "c")
@@ -39,23 +42,22 @@ _NUMBER = ("a", "b", "c")
 TOOLS: dict[str, Tool] = {
     "resume_session": Tool("Reopen an earlier lesson.", {
         "when": Arg("yesterday only if the student says so", ("latest", "yesterday"))}, "active_equation", True),
-    "start_lesson": Tool("Start practising, or note what the student says about an exam or how long they have. "
-                         "Use it even when they give only one of these.", {
-        "topic": Arg("only one of these two; for a single skill use open_unit. factorisation for solving equations with brackets, discriminant for graphs, curves and kinds of roots; "
-                     "null if not said", ("factorisation", "discriminant"), optional=True),
-        "minutes": Arg("how many minutes they have in all, 0 if they say there is no limit, or null if not said", kind="integer", optional=True),
-        "exam": Arg("when their exam or test is, or null if they mention none", ("today", "tomorrow", "this_week", "later"), optional=True)},
+    "start_lesson": Tool("Start practising, or note an exam or how long they have. Use it even when they give only one of these.", {
+        "topic": Arg("factorisation for solving with brackets, discriminant for graphs and kinds of roots; for one skill use open_unit", ("factorisation", "discriminant"), optional=True),
+        "minutes": Arg("minutes they have in all, 0 for no limit", kind="integer", optional=True),
+        "exam": Arg("when it is, if they mention one", ("today", "tomorrow", "this_week", "later"), optional=True)},
         "active_equation", True),
-    "set_time": Tool("Change how many minutes are left, when the student says how long they have.", {
+    "set_time": Tool("Change how many minutes are left, also when they have to leave in some minutes.", {
         "minutes": Arg("the minutes left from now, or 0 for no limit", kind="integer")}),
-    "check_work": Tool("Send what the student has written to be marked.", {}, phrase_only=True),
-    "open_unit": Tool("Start learning or practising one skill the student names.", {"unit": Arg("the skill", kind="unit")}, "active_equation", True),
+    "check_work": Tool("Mark what they have written, when they ask for that. You can't see their work before, so never say that there is none. You are then told the marks.", {},
+                       asked=r"\b(?:check|mark|right|correct|done|finished|submit)\b"),
+    "open_unit": Tool("Start learning or practising one skill the student names. It leaves the question they are on.", {"unit": Arg("the skill", kind="unit")}, "active_equation", True),
     "next_activity": Tool("Go on to the next question.", {}, "active_equation", True),
-    "pause_session": Tool("Save the lesson and stop for now, whenever the student has to leave or take a break.", {}),
+    "pause_session": Tool("Save the lesson and stop for now, when they have to go now or will finish later.", {}),
     "navigate_back": Tool("Go back to the home page.", {}),
-    "request_hint": Tool("Give one small hint, when the student is stuck or does not know what to do.", {}),
-    "show_solution": Tool("Show the full worked solution, when the student wants to see how this question is done.", {}),
-    "explain_unit": Tool("Explain the idea behind a skill, when the student asks why or how a method works.", {
+    "request_hint": Tool("Give the next hint, when they are stuck or want a hint or a clue. Use this rather than making up a hint.", {}),
+    "show_solution": Tool("Show the full worked solution, when they give up or want to see how this question is done.", {}),
+    "explain_unit": Tool("Open the written explanation of a skill beside the question.", {
         "unit": Arg("the skill, or null for whatever is on screen", kind="unit", optional=True)}),
     "show_graph": Tool("Draw the graph of the equation.", {
         "source": Arg("$ID.active_equation of an earlier action that opens a lesson, or null",
@@ -66,12 +68,20 @@ TOOLS: dict[str, Tool] = {
                      kind="reference", optional=True, refers_to="model_id"),
         "coefficient": Arg("a is with x^2, b is with x, c is the last number; null if not named", _NUMBER, optional=True),
         "value": Arg("the number as the student said it, or null", kind="integer", optional=True)}),
-    "set_coefficient": Tool("Change a number in the equation to a new value the student gave, also for 'what if it was'.", {
+    "set_coefficient": Tool("Change a number in the equation, also for 'what if it was'.", {
         "coefficient": Arg("a is with x^2, b is with x, c is the last number; null if not named", _NUMBER, optional=True),
         "from_value": Arg("the number it is now, as the student said it, or null", kind="integer", optional=True),
         "value": Arg("the new number", kind="integer")}),
     "hide_component": Tool("Close something on screen.", {
-        "target": Arg("what to close, or null if not said", ("graph", "explanation"), optional=True)}),
+        "target": Arg("what to close, or null if not said", ("graph", "explanation", "note"), optional=True)}),
+    "write_on_page": Tool("Write a note on the page: a plan, or a list of steps. It replaces your last note.", {
+        "lines": Arg("one to eight short lines, with one part or step on each", kind="lines"),
+        "stays": Arg("whether it is kept for the next question", kind="ours")}, quiet=True),
+    "point_at": Tool("Circle something on the page to show what you mean. Open the graph first to point at part of it.", {
+        "target": Arg("what to circle; a line only after it has been marked", ("question", "roots", "turning_point", "line")),
+        "line": Arg("which line of their work, from 1, or null", kind="integer", optional=True)}, quiet=True),
+    "look_up_skill": Tool("Read the notes on one skill before you teach it. The student sees nothing.", {
+        "unit": Arg("the skill", kind="unit")}, here=True),
     "undo": Tool("Undo the last change to the graph or layout.", {}),
     "redo": Tool("Redo what was undone.", {}),
     "read_aloud": Tool("Read something on screen aloud.", {
@@ -119,6 +129,8 @@ def link(tool: str, args: dict, earlier: list[Action]) -> dict:
         if arg.kind == "reference":
             source = next((a for a in reversed(earlier) if TOOLS[a.tool].gives == arg.refers_to), None)
             linked[name] = f"${source.id}.{arg.refers_to}" if source else None
+        elif arg.kind == "ours":
+            linked[name] = False
     return linked
 
 
@@ -135,8 +147,8 @@ def complete(raw: object) -> object:
     return {"outcome": raw.get("outcome"), "actions": [asdict(action) for action in actions]}
 
 
-def validate(raw: object, available: list[str], by_model: bool = False) -> Plan:
-    """Check a plan before anything runs. Used for every plan, whoever wrote it."""
+def validate(raw: object, available: list[str], said: str | None = None) -> Plan:
+    """Check a plan before anything runs. Used for every plan, whoever wrote it. `said`: the student's words, when a model wrote it."""
     if not isinstance(raw, dict) or raw.get("outcome") not in OUTCOMES or not isinstance(raw.get("actions"), list):
         raise InvalidPlan("not a plan")
     if raw["outcome"] != "plan":
@@ -152,8 +164,8 @@ def validate(raw: object, available: list[str], by_model: bool = False) -> Plan:
     lesson_opens = False
     for item in raw["actions"]:
         action = _action(item, {a.id: a for a in actions})
-        if by_model and TOOLS[action.tool].phrase_only:
-            raise InvalidPlan(f"{action.tool} is not for models")
+        if said is not None and not re.search(TOOLS[action.tool].asked, said, re.I):
+            raise InvalidPlan(f"the student did not ask for {action.tool}")
         # Opening a lesson changes what can be done, so later actions are checked again as they run.
         if action.tool not in available and not lesson_opens:
             raise InvalidPlan(f"{action.tool} is not available")
@@ -174,7 +186,8 @@ def _action(item: object, earlier: dict[str, Action]) -> Action:
         raise InvalidPlan(f"wrong arguments for {name}")
     for field, arg in TOOLS[name].args.items():
         if not _fits(args[field], arg, earlier):
-            raise InvalidPlan(f"{name}: bad {field}")
+            allowed = unit_names() if arg.kind == "unit" else arg.choices
+            raise InvalidPlan(f"{name}: {field} must be {' or '.join(allowed)}" if allowed else f"{name}: bad {field}")
     return Action(item["id"], name, args)
 
 
@@ -183,6 +196,11 @@ def _fits(value: object, arg: Arg, earlier: dict[str, Action]) -> bool:
         return arg.optional
     if arg.kind == "integer":
         return type(value) is int and abs(value) <= 999
+    if arg.kind == "ours":
+        return type(value) is bool
+    if arg.kind == "lines":
+        return (isinstance(value, list) and 0 < len(value) <= MOST_LINES
+                and all(isinstance(line, str) and 0 < len(line.strip()) and len(line) <= LONGEST_LINE for line in value))
     if not isinstance(value, str):
         return False
     if arg.kind == "unit":
@@ -196,34 +214,52 @@ def _fits(value: object, arg: Arg, earlier: dict[str, Action]) -> bool:
     return value in arg.choices
 
 
-def plan_schema(tools: Collection[str] | None = None) -> dict:
-    """What a model fills in, as a strict JSON schema. `complete` adds the ids and references."""
-    def closed(properties: dict) -> dict:
-        return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+FILLED_IN = ("reference", "ours")
 
+
+def _fields(tool: Tool) -> dict[str, dict]:
+    """A tool's arguments as JSON schema. What `complete` fills in is left out."""
     def field(arg: Arg) -> dict:
         choices = unit_names() if arg.kind == "unit" else arg.choices
-        kind = "integer" if arg.kind == "integer" else "string"
-        schema: dict = {"type": kind, "description": arg.says}
+        schema: dict = {"type": {"integer": "integer", "lines": "array"}.get(arg.kind, "string"), "description": arg.says}
+        if arg.kind == "lines":
+            schema["items"] = {"type": "string"}
         if choices:
             schema["enum"] = list(choices)
         return {"anyOf": [schema, {"type": "null"}]} if arg.optional else schema
+    return {key: field(arg) for key, arg in tool.args.items() if arg.kind not in FILLED_IN}
 
-    actions = [closed({"tool": {"type": "string", "enum": [name]},
-                       "args": closed({key: field(arg) for key, arg in tool.args.items() if arg.kind != "reference"})})
-               for name, tool in TOOLS.items() if not tool.phrase_only and (tools is None or name in tools)]
+
+def plan_schema(tools: Collection[str] | None = None) -> dict:
+    """What the local model fills in, as a strict JSON schema. It plans everything at once and can't look anything up."""
+    def closed(properties: dict) -> dict:
+        return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+
+    actions = [closed({"tool": {"type": "string", "enum": [name]}, "args": closed(_fields(tool))})
+               for name, tool in TOOLS.items() if not (tool.asked or tool.here) and (tools is None or name in tools)]
     return closed({"outcome": {"type": "string", "enum": list(OUTCOMES)},
                    "actions": {"type": "array", "items": {"anyOf": actions}}})
+
+
+_THEN = {"type": ["string", "null"], "description": "what they asked for that is still left to do or explain, or null"}
+
+
+def _brief(schema: dict) -> dict:
+    """The same field in fewer tokens: every step sends every tool."""
+    if "anyOf" not in schema:
+        return schema
+    inner = schema["anyOf"][0]
+    return inner | {"type": [inner["type"], "null"]} | ({"enum": [*inner["enum"], None]} if "enum" in inner else {})
 
 
 def tool_specs(names: Collection[str]) -> list[dict]:
     """The same tools in the form Groq takes for tool calls. Optional arguments may be left out or null:
     Groq refuses the whole reply when a call doesn't fit."""
     specs = []
-    for action in plan_schema(names)["properties"]["actions"]["items"]["anyOf"]:
-        name, given = action["properties"]["tool"]["enum"][0], action["properties"]["args"]["properties"]
+    for name in names:
+        given = _fields(TOOLS[name]) | ({} if TOOLS[name].here else {"then": _THEN})
         specs.append({"type": "function", "function": {"name": name, "description": TOOLS[name].says, "parameters": {
-            "type": "object", "properties": given,
+            "type": "object", "properties": {key: _brief(arg) for key, arg in given.items()},
             "required": [key for key, arg in given.items() if "anyOf" not in arg]}}})
     return specs
 
@@ -232,7 +268,7 @@ def export() -> dict:
     """The list the browser's handlers are tested against. Unit names are left out: they live in the content."""
     return {name: {"says": tool.says, "gives": tool.gives or None, "args": {
         key: {"kind": arg.kind, "optional": arg.optional, "choices": list(arg.choices)}
-        for key, arg in tool.args.items()}} for name, tool in TOOLS.items()}
+        for key, arg in tool.args.items()}} for name, tool in TOOLS.items() if not tool.here}
 
 
 if __name__ == "__main__":      # python -m harness.registry > tools.json

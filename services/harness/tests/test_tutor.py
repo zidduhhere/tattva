@@ -40,6 +40,8 @@ class Groq:
     async def create(self, **request):
         self.asked.append(json.loads(json.dumps(request)))
         reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
         calls = None if isinstance(reply, str) else [
             SimpleNamespace(id="c1", function=SimpleNamespace(name=reply[0], arguments=json.dumps(reply[1])))]
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=reply if calls is None else None, tool_calls=calls))])
@@ -63,29 +65,9 @@ def test_it_can_call_a_tool(monkeypatch):
     assert (routed.plan.outcome, routed.says, len(groq.asked)) == ("plan", "", 1)
 
 
-def test_two_things_asked_for_at_once_are_both_done(monkeypatch):
-    routed, groq = talk(monkeypatch, "draw it underneath and make the last number four",
-                        ("show_graph", {"position": "below"}), ("set_coefficient", {"coefficient": "c", "value": 4}), "Done.")
-    assert [a.tool for a in routed.plan.actions] == ["show_graph", "set_coefficient"]
-    assert groq.asked[1]["messages"][-1]["role"] == "tool"
-
-
-def test_the_same_tool_call_twice_ends_the_plan(monkeypatch):
-    routed, groq = talk(monkeypatch, "undo this and carry on", ("undo", {}), ("undo", {}), "never reached")
-    assert [a.tool for a in routed.plan.actions] == ["undo"] and len(groq.asked) == 2
-
-
-def test_lesson_tools_are_offered_only_once_a_lesson_is_open(monkeypatch):
-    _, groq = talk(monkeypatch, "open yesterday's work and draw it", ("resume_session", {"when": "yesterday"}), ("show_graph", {"position": "beside"}),
-                   "Done.", context=HOME)
-    offered = [{tool["function"]["name"] for tool in asked["tools"]} for asked in groq.asked]
-    assert offered[0] == set(HOME["available_tools"])
-    assert "show_graph" in offered[1] and "check_work" not in offered[1]
-
-
 @pytest.mark.parametrize("call", [("check_work", {}), ("mark_correct", {}), ("open_unit", {"unit": "calculus"}), ("show_graph", {"position": "above"})])
 def test_a_tool_call_is_checked_like_any_other_plan(monkeypatch, call):
-    routed, _ = talk(monkeypatch, "do it", call)
+    routed, _ = talk(monkeypatch, "do it", *[call] * tutor.MAX_CALLS)
     assert routed.plan.outcome == "unsupported" and routed.tried[0]["result"].startswith("invalid")
 
 
@@ -204,13 +186,6 @@ def test_a_misheard_name_still_finds_its_notes():
     assert tutor.notes("what is the discriminate for", HOME) == tutor.notes("what is the discriminant for", HOME) != ""
 
 
-def test_no_more_is_done_than_was_asked_for(monkeypatch):
-    change = lambda name, value: ("set_coefficient", {"coefficient": name, "value": value})
-    routed, groq = talk(monkeypatch, "draw it underneath and make the number in front of x four",
-                        ("show_graph", {"position": "below"}), change("b", 4), change("a", 4))
-    assert [a.tool for a in routed.plan.actions] == ["show_graph", "set_coefficient"] and len(groq.asked) == 2
-
-
 def test_naming_what_is_being_practised_is_not_help():
     assert spoken("I can hear you! Want to keep practising factorising that quadratic?", "can you hear me").helps is False
     assert spoken("Look at the factors of the last number.").helps is True
@@ -221,8 +196,8 @@ def test_what_was_not_said_may_be_left_out_or_null():
     from harness.registry import tool_specs
     [spec] = tool_specs(["start_lesson"])
     parameters = spec["function"]["parameters"]
-    assert parameters["required"] == []
-    assert all({"type": "null"} in arg["anyOf"] for arg in parameters["properties"].values())
+    assert parameters["required"] == ["then"]        # asking for it makes the model think about what is left
+    assert all("null" in arg["type"] and None in arg.get("enum", [None]) for arg in parameters["properties"].values())
 
 
 @pytest.mark.parametrize("context, skill", [(LESSON, "root solving"), (HOME, "standard form")])

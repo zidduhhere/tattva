@@ -97,7 +97,7 @@ def test_groq_holds_the_conversation_and_the_local_model_only_stands_in_without_
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert [(p.name, p.timeout_s) for p in router.providers()] == [("local", 8)]
     monkeypatch.setenv("GROQ_API_KEY", "test")
-    assert [(p.name, p.timeout_s) for p in router.providers()] == [("cloud_large", 6), ("cloud_small", 4)]
+    assert [(p.name, p.timeout_s) for p in router.providers()] == [("cloud_large", 6), ("cloud_small", 4), ("cloud_spare", 5)]
 
 
 def test_running_out_of_requests_is_told_apart_from_not_understanding():

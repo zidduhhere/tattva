@@ -89,8 +89,9 @@ async def speak(said: Sentence) -> StreamingResponse:
 
 
 @app.post("/api/harness/plan")
-async def plan(request: Request) -> dict:
-    return await answer(request.text, request.context)
+async def plan(request: Request, models: bool = True) -> dict:
+    """One step, or the answer. `?models=false` understands known phrases only, which is how the browser tests run without Groq."""
+    return await answer(request.text, request.context, models=models)
 
 
 class InferBody(Closed):

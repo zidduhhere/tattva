@@ -4,25 +4,31 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from itertools import count
 
 import httpx
 from groq import APIStatusError, AsyncGroq, GroqError, RateLimitError
 
-from .registry import TOOLS, InvalidPlan, Plan, complete, plan_schema, unit_names, validate
-from .tutor import careful, tutor
+from .registry import TOOLS, Action, InvalidPlan, Plan, complete, plan_schema, unit_names, validate
+from .tutor import bare, careful, shows_how, tutor
 
 log = logging.getLogger("uvicorn.error")
 MAX_CALLS = 3
 TOTAL_S = 12.0
+LONGEST_WAIT_S = 8.0
+sleep = asyncio.sleep
 
 Ask = Callable[[str, dict, dict], Awaitable[object]]
 
 
 class RateLimited(Exception):
-    pass
+    def __init__(self, after: float | None = None):
+        super().__init__()
+        self.after = after          # seconds until the model can be asked again, when that is known
 
 
 class Unavailable(Exception):
@@ -44,45 +50,83 @@ class RoutedPlan:
     says: str = ""
     helps: bool = False
     busy: bool = False      # no model had a request left
+    then: str | None = None # what the model will do once it has seen how this step went
 
 
-async def route(text: str, context: dict, providers: list[Provider]) -> RoutedPlan:
-    offered = _offered(context)
-    schema = plan_schema(offered)
-    started = time.perf_counter()
+async def route(text: str, context: dict, providers: list[Provider], wait: bool = True) -> RoutedPlan:
+    """Ask each model in turn until one gives a plan or an answer that may be used. When all of them are out of requests
+    for only a few seconds, wait once for the first to come back."""
+    schema = plan_schema(_offered(context))
+    ends = time.perf_counter() + TOTAL_S
     tried: list[dict] = []
+    waits: list[tuple[float, Provider]] = []
     for provider in providers[:MAX_CALLS]:
-        left = TOTAL_S - (time.perf_counter() - started)
-        if left <= 0:
+        if (left := ends - time.perf_counter()) <= 0:
             break
-        began = time.perf_counter()
-        plan = spoken = None
-        try:
-            raw = await asyncio.wait_for(provider.ask(text, context, schema), min(provider.timeout_s, left))
-            if isinstance(raw, dict) and raw.get("outcome") == "talk":
-                spoken = careful(str(raw.get("says", "")), text, context)
-                if not spoken.says:
-                    raise InvalidPlan("nothing to say")
-            plan = Plan("talk", []) if spoken else validate(complete(raw), context["available_tools"], by_model=True)
-            result = "matched" if plan.outcome == "plan" else "talked, with something left out" if spoken and spoken.changed else plan.outcome
-        except TimeoutError:
-            result = "too slow"
-        except RateLimited:
-            result = "rate limited"
-        except Unavailable as error:
-            result = f"unavailable: {error}" if str(error) else "unavailable"
-        except (InvalidPlan, ValueError) as error:
-            result = f"invalid: {error}"[:120]
-        except Exception:       # whatever went wrong with one model, the next may still work
-            result = "unavailable"
-        tried.append({"by": provider.name, "ms": round((time.perf_counter() - began) * 1000), "result": result})
-        log.info("%s: %s in %s ms", provider.name, result, tried[-1]["ms"])        # never the student's words
-        if spoken and plan:
-            return RoutedPlan(plan, provider.name, tried, spoken.says, spoken.helps)
-        if plan and plan.outcome != "unsure":
-            return RoutedPlan(plan, provider.name if plan.outcome == "plan" else "none", tried)
+        routed, after = await _try(provider, left, text, context, schema, tried)
+        if routed:
+            return routed
+        if after is not None:
+            waits.append((after, provider))
     busy = bool(tried) and all(step["result"] == "rate limited" for step in tried)
+    if busy and wait and waits:
+        after, provider = min(waits, key=lambda each: each[0])
+        if after <= LONGEST_WAIT_S:
+            await sleep(after)
+            routed, _ = await _try(provider, provider.timeout_s, text, context, schema, tried)
+            if routed:
+                return routed
     return RoutedPlan(Plan("unsupported", []), "none", tried, busy=busy)
+
+
+async def _try(provider: Provider, left: float, text: str, context: dict, schema: dict, tried: list[dict]) -> tuple[RoutedPlan | None, float | None]:
+    """What one model says, if it may be used, or how many seconds until it can be asked again."""
+    began = time.perf_counter()
+    plan = spoken = after = None
+    try:
+        raw = await asyncio.wait_for(provider.ask(text, context, schema), min(provider.timeout_s, left))
+        if isinstance(raw, dict) and raw.get("outcome") == "talk":
+            spoken = careful(str(raw.get("says", "")), text, context)
+            if not (spoken.says or spoken.changed):
+                raise InvalidPlan("nothing to say")
+        checked = Plan("talk", []) if spoken else validate(complete(raw), context["available_tools"], said=text)
+        plan, helps = _careful_notes(checked, text, context)
+        result = "matched" if plan.outcome == "plan" else "talked, with something left out" if spoken and spoken.changed else plan.outcome
+    except TimeoutError:
+        result = "too slow"
+    except RateLimited as error:
+        result, after = "rate limited", error.after
+    except Unavailable as error:
+        result = f"unavailable: {error}" if str(error) else "unavailable"
+    except (InvalidPlan, ValueError) as error:
+        result = f"invalid: {error}"[:120]
+    except Exception:       # whatever went wrong with one model, the next may still work
+        result = "unavailable"
+    tried.append({"by": provider.name, "ms": round((time.perf_counter() - began) * 1000), "result": result})
+    log.info("%s: %s in %s ms", provider.name, result, tried[-1]["ms"])        # never the student's words
+    if spoken and plan:
+        return RoutedPlan(plan, provider.name, tried, spoken.says, spoken.helps), None
+    if plan and plan.outcome != "unsure":
+        return RoutedPlan(plan, provider.name if plan.outcome == "plan" else "none", tried, helps=helps, then=raw.get("then") or None), None
+    return None, after
+
+
+def _careful_notes(plan: Plan, text: str, context: dict) -> tuple[Plan, bool]:
+    """What Tattva writes is checked like what it says. The second value is whether it teaches during a question."""
+    actions, helps = [], False
+    for action in plan.actions:
+        if action.tool == "write_on_page":
+            checked = [(line, careful(bare(line), text, context)) for line in action.args["lines"]]
+            lines = [line for line, found in checked if not found.changed]
+            if not lines:
+                raise InvalidPlan("nothing that may be written")
+            if len(lines) < len(checked):
+                numbers = count(1)
+                lines = [re.sub(r"^\d+(?=[.)])", lambda _: str(next(numbers)), line) for line in lines]
+            helps = helps or any(found.helps for _, found in checked if not found.changed)
+            action = Action(action.id, action.tool, {"lines": lines, "stays": not any(shows_how(line) for line in lines)})
+        actions.append(action)
+    return Plan(plan.outcome, actions), helps
 
 
 def providers() -> list[Provider]:
@@ -95,8 +139,11 @@ def providers() -> list[Provider]:
                                         tutor(setting("CLOUD_SMALL_MODEL", "openai/gpt-oss-20b"))),
         "cloud_large": lambda: Provider("cloud_large", float(setting("CLOUD_LARGE_TIMEOUT_S", "6")),
                                         tutor(setting("CLOUD_LARGE_MODEL", "openai/gpt-oss-120b"))),
+        # Each of Groq's models has its own free allowance, so a third lets a longer request finish.
+        "cloud_spare": lambda: Provider("cloud_spare", float(setting("CLOUD_EYES_TIMEOUT_S", "5")),
+                                        tutor(setting("CLOUD_EYES_MODEL", "qwen/qwen3.8-27b"))),
     }
-    order = (setting("ROUTER_ORDER") or ("cloud_large,cloud_small" if cloud else "local")).split(",")
+    order = (setting("ROUTER_ORDER") or ("cloud_large,cloud_small,cloud_spare" if cloud else "local")).split(",")
     return [known[name]() for name in order if name == "local" or cloud]
 
 
@@ -216,7 +263,7 @@ async def warm_up() -> None:
 
 def _offered(context: dict) -> list[str]:
     """Every tool can follow the opening of a lesson, except those that belong to one place."""
-    return [name for name, tool in TOOLS.items() if not tool.phrase_only
+    return [name for name, tool in TOOLS.items() if not (tool.asked or tool.here)
             and (name not in ("explore", "start_lesson", "set_time") or name in context["available_tools"])
             and not (name == "start_lesson" and "set_time" in context["available_tools"])]      # in a lesson, only known phrases start another
 

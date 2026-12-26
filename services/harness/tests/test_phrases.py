@@ -79,7 +79,8 @@ def test_phrase(text, action):
 
 
 def test_every_tool_has_two_phrases():
-    for tool in set(TOOLS) - {"explore", "start_lesson", "set_time", "check_work"}:       # their phrases are below
+    only_models = {"write_on_page", "point_at", "look_up_skill"}
+    for tool in set(TOOLS) - only_models - {"explore", "start_lesson", "set_time", "check_work"}:       # their phrases are below
         assert sum(action[0] == tool for _, action in PHRASES) >= 2, tool
 
 

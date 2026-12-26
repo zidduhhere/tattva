@@ -14,7 +14,7 @@
     }
   },
   "start_lesson": {
-    "says": "Start practising, or note what the student says about an exam or how long they have. Use it even when they give only one of these.",
+    "says": "Start practising, or note an exam or how long they have. Use it even when they give only one of these.",
     "gives": "active_equation",
     "args": {
       "topic": {
@@ -43,7 +43,7 @@
     }
   },
   "set_time": {
-    "says": "Change how many minutes are left, when the student says how long they have.",
+    "says": "Change how many minutes are left, also when they have to leave in some minutes.",
     "gives": null,
     "args": {
       "minutes": {
@@ -54,12 +54,12 @@
     }
   },
   "check_work": {
-    "says": "Send what the student has written to be marked.",
+    "says": "Mark what they have written, when they ask for that. You can't see their work before, so never say that there is none. You are then told the marks.",
     "gives": null,
     "args": {}
   },
   "open_unit": {
-    "says": "Start learning or practising one skill the student names.",
+    "says": "Start learning or practising one skill the student names. It leaves the question they are on.",
     "gives": "active_equation",
     "args": {
       "unit": {
@@ -75,7 +75,7 @@
     "args": {}
   },
   "pause_session": {
-    "says": "Save the lesson and stop for now, whenever the student has to leave or take a break.",
+    "says": "Save the lesson and stop for now, when they have to go now or will finish later.",
     "gives": null,
     "args": {}
   },
@@ -85,17 +85,17 @@
     "args": {}
   },
   "request_hint": {
-    "says": "Give one small hint, when the student is stuck or does not know what to do.",
+    "says": "Give the next hint, when they are stuck or want a hint or a clue. Use this rather than making up a hint.",
     "gives": null,
     "args": {}
   },
   "show_solution": {
-    "says": "Show the full worked solution, when the student wants to see how this question is done.",
+    "says": "Show the full worked solution, when they give up or want to see how this question is done.",
     "gives": null,
     "args": {}
   },
   "explain_unit": {
-    "says": "Explain the idea behind a skill, when the student asks why or how a method works.",
+    "says": "Open the written explanation of a skill beside the question.",
     "gives": null,
     "args": {
       "unit": {
@@ -150,7 +150,7 @@
     }
   },
   "set_coefficient": {
-    "says": "Change a number in the equation to a new value the student gave, also for 'what if it was'.",
+    "says": "Change a number in the equation, also for 'what if it was'.",
     "gives": null,
     "args": {
       "coefficient": {
@@ -183,8 +183,46 @@
         "optional": true,
         "choices": [
           "graph",
-          "explanation"
+          "explanation",
+          "note"
         ]
+      }
+    }
+  },
+  "write_on_page": {
+    "says": "Write a note on the page: a plan, or a list of steps. It replaces your last note.",
+    "gives": null,
+    "args": {
+      "lines": {
+        "kind": "lines",
+        "optional": false,
+        "choices": []
+      },
+      "stays": {
+        "kind": "ours",
+        "optional": false,
+        "choices": []
+      }
+    }
+  },
+  "point_at": {
+    "says": "Circle something on the page to show what you mean. Open the graph first to point at part of it.",
+    "gives": null,
+    "args": {
+      "target": {
+        "kind": "string",
+        "optional": false,
+        "choices": [
+          "question",
+          "roots",
+          "turning_point",
+          "line"
+        ]
+      },
+      "line": {
+        "kind": "integer",
+        "optional": true,
+        "choices": []
       }
     }
   },
