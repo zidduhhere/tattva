@@ -98,6 +98,15 @@ def providers() -> list[Provider]:
     return [known[name]() for name in order if name == "local" or cloud]
 
 
+def eyes() -> list[Provider]:
+    """The model that is shown the page. Groq's free plan allows about two pictures a minute, so it is asked only about new ink."""
+    setting = os.environ.get
+    if not setting("GROQ_API_KEY"):
+        return []
+    return [Provider("cloud_eyes", float(setting("CLOUD_EYES_TIMEOUT_S", "5")),
+                     tutor(setting("CLOUD_EYES_MODEL", "qwen/qwen3.8-27b"), sees=True))]
+
+
 def local_model() -> str:
     return os.environ.get("LOCAL_MODEL", "llama3.1")
 
