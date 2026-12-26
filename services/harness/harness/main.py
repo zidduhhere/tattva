@@ -3,6 +3,7 @@
 import asyncio
 import time
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .audio import MAX_SECONDS, BadAudio, chunk, decode, find_speech, seconds
 from .phrases import match_phrases
 from .registry import InvalidPlan, validate
-from .router import providers, route, warm_up
+from .router import providers, route, warm_up, write, writers
 from .transcribe import SpeechUnavailable, join, transcribe
 
 MAX_BYTES = 5_000_000
@@ -82,7 +83,7 @@ async def transcribe_speech(audio: UploadFile) -> dict:
 @app.post("/api/harness/plan")
 async def plan(request: Request) -> dict:
     started = time.perf_counter()
-    matched = match_phrases(request.text)
+    matched = match_phrases(request.text, "explore" in request.context.available_tools)
     step = {"by": "phrase", "ms": round((time.perf_counter() - started) * 1000), "result": "matched" if matched else "no match"}
     if matched is None:
         routed = await route(request.text, request.context.model_dump(), providers())
@@ -94,6 +95,28 @@ async def plan(request: Request) -> dict:
     except InvalidPlan:
         return _reply("unsupported", "phrase", [step], reason="not_available")
     return _reply("plan", "phrase", [step], actions=checked.as_dict()["actions"])
+
+
+class InferBody(Closed):
+    purpose: Literal["compose"]
+    system: str = Field(max_length=12_000)
+    user: str = Field(max_length=6_000)
+    schema_: dict = Field(alias="schema")
+    models: list[str] | None        # null means the usual order
+    max_calls: int = Field(ge=1, le=2)
+    within_s: float = Field(gt=0, le=15)
+
+
+@app.post("/infer")         # for the composer only: the web server forwards /api/harness/ and nothing else
+async def infer(body: InferBody) -> dict:
+    started = time.perf_counter()
+    chosen = [writer for writer in writers() if body.models is None or writer.name in body.models]
+    chat = [{"role": "system", "content": body.system}, {"role": "user", "content": body.user}]
+    written = await write(chat, body.schema_, chosen, body.max_calls, body.within_s)
+    if written.reply is None:
+        raise HTTPException(503, {"calls": written.calls})
+    return {"reply": written.reply, "model": written.model, "calls": written.calls,
+            "ms": round((time.perf_counter() - started) * 1000)}
 
 
 def _reply(outcome: str, understood_by: str, tried: list[dict], actions: list[dict] = [], reason: str | None = None) -> dict:

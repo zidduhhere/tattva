@@ -7,6 +7,8 @@ from typing import Literal
 from .segment import Control, FollowUp, Question, Rule, Scene, Segment
 
 PROJECTILE_SPEEDS = (10, 20, 30)        # greatest heights of 5, 20 and 45 m
+LIMITS = {"a": 3, "b": 12, "c": 20, "line": 20}
+WIDEST = 60           # of a control's range
 Operation = Literal["reflect", "move_up", "move_down", "another_example"]
 
 # (a, b, c), then the range of c, then the range of the line. Each touches within both ranges.
@@ -66,6 +68,18 @@ def projectile(speed: int, line: int, low: int = 0, high: int | None = None) -> 
     top = speed ** 2 // 20
     control = Control(name="line", min=low, max=top + 5 if high is None else high)
     return Scene(component="projectile", a=-5, b=speed, c=0, line=line, control=control)
+
+
+def safe_scene(scene: Scene) -> Scene:
+    """A scene sent by a browser, or an error. The browser is not trusted to stay in range."""
+    control = scene.control
+    if scene.component == "projectile":
+        good = scene.a == -5 and scene.b in PROJECTILE_SPEEDS and scene.c == 0 and control.name == "line" and control.min >= 0
+    else:
+        good = scene.a != 0 and all(abs(getattr(scene, name)) <= most for name, most in LIMITS.items())
+    if not good or not control.min <= getattr(scene, control.name) <= control.max or control.max - control.min > WIDEST:
+        raise ValueError("this scene cannot be shown")
+    return scene
 
 
 def _curve(a: int, b: int, c: int, name: str, bounds: tuple[int, int], line: int = 0) -> Scene:

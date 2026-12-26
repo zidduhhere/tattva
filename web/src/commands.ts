@@ -16,7 +16,7 @@ function context(): PlanContext {
   return {
     attempt_id: view?.attempt?.id ?? null, unit: view?.activity?.unit ?? null, phase: view?.phase ?? null,
     selection: selection && component(selection), components: components.map(component),
-    available_tools: view ? Object.keys(handlers) : ANYWHERE,
+    available_tools: view ? Object.keys(handlers).filter((name) => name !== "explore") : ANYWHERE,
   };
 }
 

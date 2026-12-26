@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+from collections.abc import Collection
 from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
@@ -19,7 +20,7 @@ _REFERENCE = re.compile(r"\$(\w+)\.(\w+)")
 class Arg:
     says: str
     choices: tuple[str, ...] = ()     # allowed words
-    kind: str = "string"              # string, integer, unit or reference
+    kind: str = "string"              # string, integer, unit, text or reference
     optional: bool = False            # null when the student did not say
     refers_to: str = ""               # for a reference: what the earlier action must give
 
@@ -65,6 +66,10 @@ TOOLS: dict[str, Tool] = {
     "read_aloud": Tool("Read something on screen aloud.", {
         "target": Arg("what to read, or null if not said", ("question", "graph", "hint", "explanation"), optional=True)}),
     "stop_speaking": Tool("Stop reading aloud.", {}),
+    "explore": Tool("Answer a question about the idea on screen, or show it in another way, setting or example.", {
+        "request": Arg("what the student asked, in their own words, or null", kind="text", optional=True),
+        "strategy": Arg("only if the student asks to start in a different way, or null",
+                        ("experience_first", "problem_first", "intuition_first", "explanation_first"), optional=True)}),
 }
 
 
@@ -169,6 +174,8 @@ def _fits(value: object, arg: Arg, earlier: dict[str, Action]) -> bool:
         return False
     if arg.kind == "unit":
         return value in unit_names()
+    if arg.kind == "text":
+        return 0 < len(value.strip()) <= 300
     if arg.kind == "reference":
         link = _REFERENCE.fullmatch(value)
         source = earlier.get(link[1]) if link else None
@@ -176,7 +183,7 @@ def _fits(value: object, arg: Arg, earlier: dict[str, Action]) -> bool:
     return value in arg.choices
 
 
-def plan_schema() -> dict:
+def plan_schema(tools: Collection[str] | None = None) -> dict:
     """What a model fills in, as a strict JSON schema. `complete` adds the ids and references."""
     def closed(properties: dict) -> dict:
         return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
@@ -191,7 +198,7 @@ def plan_schema() -> dict:
 
     actions = [closed({"tool": {"type": "string", "enum": [name]},
                        "args": closed({key: field(arg) for key, arg in tool.args.items() if arg.kind != "reference"})})
-               for name, tool in TOOLS.items()]
+               for name, tool in TOOLS.items() if tools is None or name in tools]
     return closed({"outcome": {"type": "string", "enum": list(OUTCOMES)},
                    "actions": {"type": "array", "items": {"anyOf": actions}}})
 

@@ -144,3 +144,17 @@ def test_the_schema_uses_only_documented_forms():
             for child in node:
                 walk(child)
     walk(plan_schema())
+
+
+def test_explore_is_offered_only_while_exploring():
+    def offered(available):
+        seen = {}
+
+        async def ask(text, context, schema):
+            seen["schema"] = json.dumps(schema)
+            return HINT
+        asyncio.run(route("hm", {**CONTEXT, "available_tools": available}, [Provider("local", 1, ask)]))
+        return '"explore"' in seen["schema"], "explore" in router.messages("hm", {"available_tools": available})[0]["content"]
+
+    assert offered([t for t in TOOLS if t != "explore"]) == (False, False)
+    assert offered(list(TOOLS)) == (True, True)

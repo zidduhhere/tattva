@@ -173,5 +173,26 @@
     "says": "Stop reading aloud.",
     "gives": null,
     "args": {}
+  },
+  "explore": {
+    "says": "Answer a question about the idea on screen, or show it in another way, setting or example.",
+    "gives": null,
+    "args": {
+      "request": {
+        "kind": "text",
+        "optional": true,
+        "choices": []
+      },
+      "strategy": {
+        "kind": "string",
+        "optional": true,
+        "choices": [
+          "experience_first",
+          "problem_first",
+          "intuition_first",
+          "explanation_first"
+        ]
+      }
+    }
   }
 }

@@ -79,7 +79,28 @@ _COMPILED = [(tool, re.compile(pattern), read) for tool, pattern, read in _PATTE
 _UNIT = re.compile(r"(?P<verb>explain|open|start|take me to|go to|practise|teach me|show me)(?: the)? (?P<unit>[a-z ]+)")
 
 
-def match_phrases(text: str) -> Plan | None:
+# Questions about the idea on screen. The student's own words are passed on whole.
+_EXPLORE = re.compile(r"(?:why|what if|what happens (?:if|when)|how come)\b.+|explain (?:this|that|it) (?:using|with|through|in terms of) .+"
+                      r"|(?:turn|flip) (?:it|this|that|the curve) (?:upside down|over)|(?:show me |give me )?another (?:example|one)")
+_START = [("problem_first", r"(?:start with|show me|try) (?:a |the )?(?:problem|ball)(?: version| first)?"),
+          ("intuition_first", r"(?:start with|show me|try) (?:the )?(?:bowl|water|picture)(?: version| first)?"),
+          ("experience_first", r"(?:start with|show me|try) (?:the )?(?:curve)(?: version| first)"),
+          ("explanation_first", r"(?:start with|show me|try) (?:the )?(?:explanation|rule|formula)(?: version| first)?")]
+
+
+def _exploring(text: str) -> Plan | None:
+    said = _FILLER.sub("", _tidy(text).rstrip(" ?.!") + " ").strip()
+    for strategy, pattern in _START:
+        if re.fullmatch(pattern, said):
+            return Plan("plan", [Action("a1", "explore", {"request": None, "strategy": strategy})])
+    if _EXPLORE.fullmatch(said):
+        return Plan("plan", [Action("a1", "explore", {"request": text.strip(), "strategy": None})])
+    return None
+
+
+def match_phrases(text: str, exploring: bool = False) -> Plan | None:
+    if exploring and (plan := _exploring(text)):
+        return plan
     parts = [part for part in re.split(r"\s*(?:[,;.?!]|\band then\b|\bthen\b|\band\b)\s*", _tidy(text)) if part]
     if not parts or len(parts) > MAX_ACTIONS:
         return None

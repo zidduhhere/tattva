@@ -79,7 +79,7 @@ def test_phrase(text, action):
 
 
 def test_every_tool_has_two_phrases():
-    for tool in TOOLS:
+    for tool in set(TOOLS) - {"explore"}:       # its phrases are below
         assert sum(action[0] == tool for _, action in PHRASES) >= 2, tool
 
 
@@ -103,3 +103,19 @@ def test_linked_actions():
     assert said("open graph roots then show the graph")[1][1]["source"] == "$a1.active_equation"
     assert said("show the graph and undo")[0][1]["source"] is None
     assert said("show the graph and change the six to four")[1] == change(4, 6)
+
+
+@pytest.mark.parametrize("text, strategy", [
+    ("Why did the two points disappear?", None), ("what if the ball is thrown harder", None),
+    ("explain this using cricket", None), ("Explain it with a football, please", None), ("turn it upside down", None),
+    ("another example", None), ("start with a problem", "problem_first"), ("show me the ball version", "problem_first")])
+def test_exploring(text, strategy):
+    plan = match_phrases(text, exploring=True)
+    assert [(a.tool, a.args["strategy"]) for a in plan.actions] == [("explore", strategy)]
+    assert plan.actions[0].args["request"] == (None if strategy else text)      # in the student's own words
+    assert match_phrases(text) is None
+
+
+def test_other_requests_still_work_while_exploring():
+    assert match_phrases("undo", exploring=True).actions[0].tool == "undo"
+    assert match_phrases("tell me a joke", exploring=True) is None

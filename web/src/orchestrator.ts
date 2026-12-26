@@ -21,7 +21,9 @@ export type Args = {
   redo: object;
   read_aloud: { target: "question" | "graph" | "hint" | "explanation" | null };
   stop_speaking: object;
+  explore: { request: string | null; strategy: Strategy | null };
 };
+export type Strategy = "experience_first" | "problem_first" | "intuition_first" | "explanation_first";
 export type ToolName = keyof Args;
 export type Action = { [T in ToolName]: { id: string; tool: T; args: Args[T] } }[ToolName];
 
@@ -104,6 +106,7 @@ function label(action: Action): string {
     case "redo": return "redo";
     case "read_aloud": return "read aloud";
     case "stop_speaking": return "stop speaking";
+    case "explore": return "explain that another way";
   }
 }
 

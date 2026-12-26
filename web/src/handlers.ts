@@ -193,4 +193,8 @@ export const handlers: Handlers = {
     hush();
     return { says: "" };
   },
+
+  async explore() {
+    throw new Cannot("Open nature of roots first, then ask that.");
+  },
 };

@@ -5,13 +5,11 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
-from .scenes import projectile, touch_reachable
+from .scenes import LIMITS, WIDEST, projectile, touch_reachable
 from .segment import Closed, Control, FollowUp, Question, Rule, Scene, Segment
 
 MARKERS = ("a", "b", "c", "line", "crossings", "D", "touch_value")
 MAX_WORDS = 60
-_LIMITS = {"a": 3, "b": 12, "c": 20, "line": 20}
-_WIDEST = 60
 
 _NUMBER_WORDS = re.compile(
     r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|once|twice|thrice|both|none|never"
@@ -109,7 +107,7 @@ def _check_text(text: str, where: str, max_words: int) -> None:
 
 def _scene(raw: _ReplyScene) -> Scene:
     control = raw.control
-    if control.min >= control.max or control.max - control.min > _WIDEST:
+    if control.min >= control.max or control.max - control.min > WIDEST:
         raise Rejected("control: the range is empty or too wide")
     if raw.component == "projectile":
         if control.name != "line":
@@ -123,8 +121,8 @@ def _scene(raw: _ReplyScene) -> Scene:
             raise Rejected("control: a parabola scene moves c or line")
         values = {"a": raw.a, "b": raw.b, "c": raw.c, "line": raw.line}
         for name, value in values.items():
-            if value is None or abs(value) > _LIMITS[name]:
-                raise Rejected(f"scene: {name} must be from -{_LIMITS[name]} to {_LIMITS[name]}")
+            if value is None or abs(value) > LIMITS[name]:
+                raise Rejected(f"scene: {name} must be from -{LIMITS[name]} to {LIMITS[name]}")
         if raw.a == 0:
             raise Rejected("scene: a cannot be 0")
         scene = Scene(component="parabola", **values, control=Control(name=control.name, min=control.min, max=control.max))

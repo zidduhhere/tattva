@@ -36,6 +36,21 @@ services:
     volumes:
       - ../knowledge_base/knowledge:/knowledge:ro
 
+  composer:
+    <<: *service
+    build: services/composer
+    environment:
+      LEARNING_URL: http://learning:8000
+      HARNESS_URL: http://harness:8000
+    volumes:
+      - ../knowledge_base/knowledge:/knowledge:ro
+      - segments:/data
+    depends_on:
+      learning:
+        condition: service_healthy
+      harness:
+        condition: service_healthy
+
   web:
     build: web
     restart: unless-stopped
@@ -46,6 +61,9 @@ services:
         condition: service_healthy
       harness:
         condition: service_healthy
+      composer:
+        condition: service_healthy
 
 volumes:
   lessons:
+  segments:
