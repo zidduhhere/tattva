@@ -122,6 +122,7 @@ export type By = "phrase" | "local" | "cloud_small" | "cloud_large" | "none";
 export type PlanReply = {
   outcome: "plan" | "talk" | "unsupported"; reason: "not_understood" | "not_available" | "busy" | null; actions: Action[];
   says: string; helps: boolean;         // `helps`: it teaches something while a question is open
+  saw?: boolean;                       // it looked at what the student had done on the page
   understood_by: By; tried: { by: By; ms: number; result: string }[];
 };
 export type Report = {

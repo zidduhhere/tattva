@@ -1,5 +1,5 @@
 import { type Page, type WebSocketRoute, chromium } from "@playwright/test";
-import { RIGHT, expect, newGuest, pick, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, newGuest, pick, startRevision, submit, test, voice, writeLines } from "./helpers";
 
 test("a missing microphone moves the student to the text box", async ({ page }) => {
   await page.addInitScript(() => {
@@ -12,19 +12,18 @@ test("a missing microphone moves the student to the text box", async ({ page }) 
   await expect(page.getByRole("button", { name: "Mute" })).toHaveCount(0);
 });
 
-type Harness = { socket: WebSocketRoute; sounds: number[]; notes: string[]; closed: boolean; say: (message: object) => void };
+type Harness = { socket: WebSocketRoute; sounds: number[]; notes: string[]; said: string[]; closed: boolean; say: (message: object) => void };
 
 /** A page with a pretend microphone that beeps, talking to a pretend harness. */
-async function conversation(baseURL: string, use: (page: Page, harness: Harness) => Promise<void>) {
+async function conversation(baseURL: string, use: (page: Page, harness: Harness) => Promise<void>, seconds?: number) {
   const browser = await chromium.launch({
     channel: "chrome", args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   try {
     const page = await browser.newPage({ baseURL });
-    const harness = { sounds: [], notes: [], closed: false } as unknown as Harness;
+    const harness = { sounds: [], notes: [], said: await voice(page, seconds), closed: false } as unknown as Harness;
     await page.addInitScript((id) => {
       localStorage.setItem("tattva.learner", id);
-      (window as unknown as { said: string[] }).said = [];
-      speechSynthesis.speak = (words) => { (window as unknown as { said: string[] }).said.push(words.text); };
+      speechSynthesis.speak = (words) => { (window as unknown as { fallback: string }).fallback = words.text; };
     }, newGuest());
     await page.routeWebSocket("**/api/harness/listen", (socket) => {
       harness.socket = socket;
@@ -41,8 +40,6 @@ async function conversation(baseURL: string, use: (page: Page, harness: Harness)
   }
 }
 
-const spoken = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
-
 test("one tap starts a conversation that streams, and goes on after an answer", async ({ baseURL }) => {
   await conversation(baseURL!, async (page, harness) => {
     await expect.poll(() => harness.sounds.length).toBeGreaterThan(5);      // sound flows without another tap
@@ -56,7 +53,7 @@ test("one tap starts a conversation that streams, and goes on after an answer", 
     await expect(page.locator(".hints li")).toHaveCount(1);
     await expect(page.getByTestId("hearing")).toHaveCount(0);
     await expect(page.getByTestId("heard")).toContainText("Give me a hint.");
-    await expect.poll(() => spoken(page)).toEqual(["Here's a hint."]);
+    await expect.poll(() => harness.said).toEqual(["Here's a hint."]);
 
     const before = harness.sounds.length;
     await expect.poll(() => harness.sounds.length).toBeGreaterThan(before + 3);
@@ -77,7 +74,7 @@ test("the harness is told what is on screen, and its answer is spoken without an
     const talk = { outcome: "talk", reason: null, actions: [], helps: false, understood_by: "cloud_large", tried: [], attempt_id: screen.attempt_id };
     harness.say({ type: "said", text: "I'm a bit nervous", reply: { ...talk, says: "That's all right. We'll take it slowly." } });
     await expect(page.getByTestId("command-says")).toHaveText("That's all right. We'll take it slowly.");
-    await expect.poll(() => spoken(page)).toEqual(["That's all right. We'll take it slowly."]);
+    await expect.poll(() => harness.said.join(" ")).toBe("That's all right. We'll take it slowly.");
 
     harness.say({ type: "started" });
     await expect.poll(() => harness.notes.length).toBe(2);
@@ -115,7 +112,7 @@ test("the mute button comes out to the right of the voice button and stops the s
   });
 });
 
-test("nothing is sent while Tattva is speaking, so it never hears itself", async ({ baseURL }) => {
+test("nothing is sent while the browser's own voice is speaking, so it never hears itself", async ({ baseURL }) => {
   await conversation(baseURL!, async (page, harness) => {
     await page.evaluate(() => Object.defineProperty(speechSynthesis, "speaking", { value: true, configurable: true }));
     await expect.poll(() => harness.notes).toEqual(["drop"]);
@@ -133,7 +130,7 @@ test("Tattva doesn't talk over a student who has started again", async ({ baseUR
     harness.say({ type: "words", text: "no wait" });
     await expect(page.locator(".hints li")).toHaveCount(1);
     await page.waitForTimeout(300);
-    expect(await spoken(page)).toEqual([]);
+    expect(harness.said).toEqual([]);
   });
 });
 
@@ -144,7 +141,7 @@ test("thinking aloud gets no spoken interruption", async ({ baseURL }) => {
     harness.say({ type: "said", text: "hmm so six is two times three", by: "whisper" });
     await expect(page.getByTestId("heard")).toContainText("two times three");
     await expect(page.getByTestId("command-says")).toBeVisible();
-    expect(await spoken(page)).toEqual([]);
+    expect(harness.said).toEqual([]);
   });
 });
 
@@ -165,5 +162,130 @@ test("a lost connection says so and lets go of the microphone", async ({ baseURL
     await harness.socket.close({ code: 1011 });
     await expect(page.getByTestId("command-says")).toContainText("I can't hear you any more");
     await expect(page.getByRole("button", { name: "Talk" })).toBeVisible();
+  });
+});
+
+const TALK = { outcome: "talk", reason: null, actions: [], helps: false, understood_by: "cloud_large", tried: [] };
+const attempt = async (harness: Harness) => {
+  harness.say({ type: "started" });
+  await expect.poll(() => harness.notes.some((note) => note.includes("attempt_id"))).toBe(true);
+  return JSON.parse(harness.notes.findLast((note) => note.includes("attempt_id"))!).screen.attempt_id as string;
+};
+const playing = (page: Page) => page.locator(".subtitle mark");
+
+test("the student can talk over Tattva, and it stops", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    const attempt_id = await attempt(harness);
+    harness.say({ type: "said", text: "how do I start", reply: { ...TALK, attempt_id, says: "Look for two numbers that multiply to 6. What pair comes to mind?" } });
+    await expect(playing(page)).toHaveCount(1);
+    const sent = harness.sounds.length;
+    await expect.poll(() => harness.sounds.length).toBeGreaterThan(sent + 3);        // it is still listening
+    harness.say({ type: "started" });
+    harness.say({ type: "nothing" });                                              // a cough
+    await page.waitForTimeout(200);
+    await expect(playing(page)).toHaveCount(1);
+    harness.say({ type: "started" });
+    harness.say({ type: "words", text: "wait" });
+    await expect(page.getByTestId("hearing")).toHaveText("wait");
+    harness.say({ type: "nothing" });
+    await page.waitForTimeout(200);
+    await expect(playing(page)).toHaveCount(0);
+  }, 6);
+});
+
+test("Tattva doesn't answer its own voice", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    const attempt_id = await attempt(harness);
+    harness.say({ type: "said", text: "how do I start", reply: { ...TALK, attempt_id, says: "Look for two numbers that multiply to 6. What pair comes to mind?" } });
+    await expect(playing(page)).toHaveCount(1);
+    harness.say({ type: "started" });
+    harness.say({ type: "words", text: "two numbers that multiply" });
+    await expect.poll(() => harness.notes.at(-1)).toBe("drop");
+    harness.say({ type: "started" });
+    harness.say({ type: "said", text: "What pair", reply: { ...TALK, attempt_id, says: "Never said." } });
+    await page.waitForTimeout(200);
+    await expect(playing(page)).toHaveCount(1);
+    await expect(page.getByTestId("command-says")).toContainText("Look for two numbers");
+  }, 6);
+});
+
+test("without the natural voice the browser's own is used", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    await page.route("**/api/harness/speak", (route) => route.fulfill({ status: 503, json: { detail: "voice_unavailable" } }));
+    harness.say({ type: "said", text: "Give me a hint." });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { fallback: string }).fallback)).toBe("Here's a hint.");
+  });
+});
+
+type Shared = { did: string[]; now: string[]; picture: string | null };
+const shared = (harness: Harness) => harness.notes.filter((note) => note.includes('"canvas"')).map((note) => JSON.parse(note).canvas as Shared);
+async function draw(page: Page, at = { x: 300, y: 520 }) {
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i += 1) await page.mouse.move(at.x + i * 8, at.y + (i % 2) * 22);
+}
+
+test("the page is shared only when the student does something on it", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    const eye = page.getByRole("img", { name: "Tattva can see what you just did" });
+    const attempt_id = await attempt(harness);
+    await page.waitForTimeout(500);
+    expect(shared(harness)).toEqual([]);
+    await expect(eye).toHaveCount(0);
+
+    await draw(page);
+    await expect.poll(() => harness.notes.at(-1)).toBe('{"pen":"down"}');
+    expect(shared(harness)).toEqual([]);
+    await page.mouse.up();
+    await expect.poll(() => shared(harness).length).toBe(1);
+    const [first] = shared(harness);
+    expect(first!.did).toEqual(["drew"]);
+    expect(first!.picture).toMatch(/^data:image\/png;base64,/);
+    await expect(eye).toBeVisible();
+
+    harness.say({ type: "said", text: "what is this", reply: { ...TALK, attempt_id, says: "Tell me about it.", saw: true } });
+    await expect(eye).toHaveCount(0);
+    await writeLines(page, ["(x-2)(x-3)=0"]);
+    await expect.poll(() => shared(harness).length).toBe(2);
+    expect(shared(harness)[1]).toEqual({ did: ["typed"], now: ["Line 1: (x-2)(x-3)=0"], picture: null });      // what was drawn before is not sent again
+  });
+});
+
+test("the picture shows the words, the graph and the new ink in blue", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    harness.say({ type: "said", text: "show the graph" });
+    await expect(page.getByTestId("graph")).toBeVisible();
+    await draw(page);
+    await page.mouse.up();
+    await expect.poll(() => shared(harness).length).toBe(1);
+    const { picture, now } = shared(harness)[0]!;
+    expect(now.join()).toContain("Graph: ");
+    expect(picture!.length).toBeLessThan(300_000);
+    const found = await page.evaluate(async (source) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const paper = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      paper.drawImage(image, 0, 0);
+      const { data } = paper.getImageData(0, 0, image.width, image.height);
+      let blue = 0, black = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i]! < 60 && data[i + 1]! < 70 && data[i + 2]! > 180) blue += 1;
+        if (data[i]! < 60 && data[i + 1]! < 60 && data[i + 2]! < 60) black += 1;
+      }
+      return { blue, black };
+    }, picture!);
+    expect(found.blue).toBeGreaterThan(100);
+    expect(found.black).toBeGreaterThan(500);
+  });
+});
+
+test("nothing is shared once the conversation has ended", async ({ baseURL }) => {
+  await conversation(baseURL!, async (page, harness) => {
+    await page.getByRole("button", { name: "End the conversation" }).click();
+    await draw(page);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    expect(harness.notes).toEqual([]);
   });
 });

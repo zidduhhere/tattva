@@ -61,6 +61,16 @@ export async function modelSays(page: Page, reply: object) {
     json: { outcome: "talk", reason: null, actions: [], says: "", helps: false, understood_by: "cloud_large", tried: [], ...reply } }), { times: 1 });
 }
 
+/** Stand in for the natural voice: remembers each sentence, and plays silence that lasts `seconds`. */
+export async function voice(page: Page, seconds = 0.05): Promise<string[]> {
+  const said: string[] = [];
+  await page.route("**/api/harness/speak", (route) => {
+    said.push(route.request().postDataJSON().text);
+    return route.fulfill({ contentType: "audio/L16;rate=24000;channels=1", body: Buffer.alloc(Math.round(24_000 * seconds) * 2) });
+  });
+  return said;
+}
+
 export async function pause(page: Page) {
   await pick(page, "Pause");
 }

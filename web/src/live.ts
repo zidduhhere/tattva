@@ -1,11 +1,15 @@
-/** A live conversation: the microphone streams to the harness, and the words come back as they are said. */
+/** A live conversation: the microphone streams to the harness, and the words come back as they are said.
+    Tattva can be interrupted: it gets quieter when it hears something, and stops when that turns out to be words. */
 import { useSyncExternalStore } from "react";
 import { type SpokenReply, announce, hear, onScreen } from "./commands";
-import { hush, speaking } from "./voice";
+import { watch } from "./look";
+import { beingSaid, hush, isEcho, soften, speaking } from "./voice";
 
 const RATE = 16_000;
 const IDLE_MS = 5 * 60_000;
-const ECHO_MS = 250;        // the room still carries Tattva's voice for a moment after it stops
+const ECHO_MS = 250;        // the room still carries the browser's own voice for a moment after it stops
+
+const ENOUGH = 3;           // words that are enough to tell Tattva's own voice from the student's
 
 const LOST = "I can't hear you any more. Tap the voice button to try again, or type instead.";
 const IDLE = "I've stopped listening. Tap the voice button when you want to talk.";
@@ -13,7 +17,7 @@ const IDLE = "I've stopped listening. Tap the voice button when you want to talk
 export class MicProblem extends Error {}
 
 type Live = { state: "off" | "starting" | "on"; muted: boolean; words: string };
-type Message = { type: "started" | "nothing" } | { type: "words"; text: string } | { type: "said"; text: string; reply?: SpokenReply | null };
+type Message = { type: "started" } | { type: "nothing" } | { type: "words"; text: string } | { type: "said"; text: string; reply?: SpokenReply | null };
 const OFF: Live = { state: "off", muted: false, words: "" };
 
 let now = OFF;
@@ -70,20 +74,42 @@ export async function start(): Promise<boolean> {
     later(() => clearTimeout(idle));
     awake();
 
+    const page = watch((note) => { awake(); socket.send(JSON.stringify(note)); });
+    later(page.stop);
+
     let turn = Promise.resolve();
+    let interrupting = "";                    // what Tattva was saying when it heard something
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data) as Message;
       if (message.type !== "nothing") awake();
-      if (message.type === "started") return socket.send(onScreen());
+      if (message.type === "started") {
+        interrupting = beingSaid();
+        soften(true);
+        return socket.send(onScreen());
+      }
+      if (interrupting && message.type !== "nothing") {
+        const echo = isEcho(message.text, interrupting);
+        if (echo && message.type === "words" && message.text.split(" ").length < ENOUGH) return;
+        interrupting = "";
+        if (echo) {
+          soften(false);
+          if (message.type === "words") socket.send("drop");
+          return;
+        }
+        hush();
+      }
+      soften(false);
       set({ words: message.type === "words" ? message.text : "" });
-      if (message.type === "said") turn = turn.then(() => (over ? undefined : hear(message.text, message.reply ?? null, () => over || now.words !== "")));
+      if (message.type !== "said") return;
+      if (message.reply?.saw) page.answered();
+      turn = turn.then(() => (over ? undefined : hear(message.text, message.reply ?? null, () => over || now.words !== "")));
     };
 
     const pieces = new AudioWorkletNode(sound, "microphone", { numberOfOutputs: 0 });
     let deafUntil = 0, sending = true;
     pieces.port.onmessage = ({ data }) => {
       if (over) return;
-      if (speaking()) deafUntil = performance.now() + ECHO_MS;
+      if (speaking() === "browser") deafUntil = performance.now() + ECHO_MS;
       const send = !now.muted && performance.now() >= deafUntil;
       if (send) socket.send(data as ArrayBuffer);
       else if (sending) { socket.send("drop"); set({ words: "" }); }

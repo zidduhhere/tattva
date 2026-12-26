@@ -5,6 +5,7 @@ import type { Tool } from "../ink";
 import { useLesson } from "../lesson";
 import { end, mute, start, useLive } from "../live";
 import { pickUp, useTool } from "../tool";
+import { useSharing } from "../look";
 import { hush, useSaying } from "../voice";
 import { Icon } from "./Icon";
 
@@ -34,6 +35,7 @@ export function Dock({ waiting }: { waiting?: string }) {
   const first = useRef(true);
   const [text, setText] = useState("");
   const live = useLive();
+  const sharing = useSharing();
   const box = useRef<HTMLInputElement>(null);
 
   const showBox = (show: boolean) => { showTyping(show); if (show) box.current?.focus(); };
@@ -113,6 +115,9 @@ export function Dock({ waiting }: { waiting?: string }) {
           {live.state === "on" && (
             <button className="mute" aria-label={live.muted ? "Unmute" : "Mute"} title={live.muted ? "Unmute" : "Mute"}
               onClick={() => mute(!live.muted)}><Icon name={live.muted ? "muted" : "microphone"} /></button>
+          )}
+          {live.state === "on" && sharing && (
+            <span className="sees" role="img" aria-label="Tattva can see what you just did" title="Tattva can see what you just did on the page"><Icon name="eye" /></span>
           )}
         </div>
     </section>

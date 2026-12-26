@@ -1,4 +1,5 @@
-/** What the harness is told about the page: the words on it and what was just said. Never the student's name or working. */
+/** What the harness is told about the page: the words on it and what was just said. Never the student's name.
+    Their working is shared only by look.ts, after they have done something on the page. */
 import type { PlanContext, Turn } from "./api";
 import { UNIT, explore } from "./explore";
 import { currentLearner } from "./learner";

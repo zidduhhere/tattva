@@ -78,7 +78,7 @@ function usePen(sheet: RefObject<HTMLDivElement | null>, scale: number, { ink, o
 
   const drawn = (
     <svg className="ink" aria-hidden="true">
-      {(live ? [...ink, live] : ink).map((stroke) => <path key={stroke.id} data-ink={stroke.tool} d={outline(stroke)}
+      {(live ? [...ink, live] : ink).map((stroke) => <path key={stroke.id} data-ink={stroke.tool} data-stroke={stroke === live ? undefined : stroke.id} d={outline(stroke)}
         className={rubbed.includes(stroke.id) ? `ink-${stroke.tool} is-rubbed` : `ink-${stroke.tool}`} />)}
     </svg>
   );

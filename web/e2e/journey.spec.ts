@@ -1,19 +1,8 @@
 import type { Page } from "@playwright/test";
-import { RIGHT, expect, pause, say, startRevision, submit, test, writeLines } from "./helpers";
+import { RIGHT, expect, pause, say, startRevision, submit, test, voice, writeLines } from "./helpers";
 
 const says = (page: Page) => page.getByTestId("command-says");
 const started = (page: Page) => expect(page.getByRole("textbox", { name: "Line 1" })).toBeVisible();
-const listen = (page: Page) => page.addInitScript(() => {
-  const heard: string[] = [];
-  Object.assign(window, { heard });
-  speechSynthesis.speak = (words) => {
-    heard.push(words.text);
-    const at = words.text.indexOf("carry");
-    if (at > 0) setTimeout(() => words.onboundary?.({ name: "word", charIndex: at } as SpeechSynthesisEvent), 50);
-  };
-});
-const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: string[] }).heard);
-
 /** The first question of the journey is always the same one: x^2 = 7x - 10. */
 async function answerStandardForm(page: Page, numbers: number[]) {
   for (const [index, box] of (await page.locator(".work input").all()).entries()) await box.fill(String(numbers[index]));
@@ -70,14 +59,16 @@ test("a skill that slips later is gone over before the next one, and the welcome
 });
 
 test("a student who left off is asked aloud, on an empty page, and yes carries on", async ({ page }) => {
-  await listen(page);
   await startRevision(page);
   await pause(page);
-  await page.goto("/quadratics");
+  const said = await voice(page, 1.5);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quadratic equations", exact: true }).click();
   const line = "Welcome back. You were in the middle of root solving earlier today. Shall we carry on?";
   await expect(says(page)).toHaveText(line);
-  expect(await heard(page)).toEqual([line]);
-  await expect(says(page).locator("mark")).toHaveText("carry");
+  const words = new Set<string>();
+  await expect.poll(async () => words.add((await says(page).locator("mark").textContent({ timeout: 500 }).catch(() => null)) ?? "").size).toBeGreaterThan(3);      // the highlighter follows the voice
+  expect(said.join(" ")).toBe(line);
   await expect(page.locator(".sheet button, .sheet h1, .sheet p, .subtitle button")).toHaveCount(0);
   await expect(page.getByTestId("graph")).toHaveCount(0);
   await say(page, "yes, let's carry on");

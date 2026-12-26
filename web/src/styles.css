@@ -215,6 +215,8 @@ input[type="radio"] { width: 1.25em; height: 1.25em; margin: 0; accent-color: va
 .mute:hover:not(:disabled) { background: #fff; }
 .mute .icon { width: 1.25rem; height: 1.25rem; }
 .mute[aria-label="Unmute"] { color: var(--marking); }
+.sees { position: absolute; left: calc(100% + 3.5rem); display: grid; place-items: center; height: 2.55rem; color: var(--pen); }
+.sees .icon { width: 1.15rem; height: 1.15rem; }
 .subtitle .hearing { color: var(--pen); }
 /* what Tattva says: plain words on a strip of paper, so ink and graphs behind them don't get in the way */
 .subtitle { max-width: 46rem; display: grid; justify-items: center; gap: .35rem; text-align: center; text-wrap: balance; font-size: 1.25rem; line-height: 1.6; --hand: 1.3rem; pointer-events: none; }
